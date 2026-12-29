@@ -19,11 +19,14 @@ float3 kField(int2 origin,float2 uv,int rate,uint seed){
 struct KSkin{float3 tint;float2 slope;float rough;float cavity;};
 // Project the eye and oblique key-light rays into sheared ellipsoid space.
 // A 3x3 search covers particles crossing the boundary of their source cell.
-void kMinerals(inout KSkin skin,int2 origin,float2 uv,int rate,uint seed,
+float kMinerals(inout KSkin skin,int2 origin,float2 uv,int rate,uint seed,
                float2 viewSlope,float2 lightSlope,float weight,float density,
                float wet,float footprint){
  float2 f=uv*float(rate);int2 center=origin*rate+int2(floor(f));f=frac(f)-.5;
- float best=0.,shade=0.,cover=0.,fleck=.5;float2 normal=0.;float rough=.7;
+ // Keep ellipsoids as a conservative envelope. Project an inset, sheared
+ // cut stone within each envelope. Carry only its winning face to shading.
+ float best=0.,shade=0.,fleck=.5;
+ float4 shape=float4(1.,0.,1.,.1),cut=0.;
  float aa=clamp(footprint*rate,.017,.28);
  [loop]for(int i=-1;i<=1;i++)
  [unroll]for(int j=-1;j<=1;j++){
@@ -33,38 +36,63 @@ void kMinerals(inout KSkin skin,int2 origin,float2 uv,int rate,uint seed,
   float2 d=f-(float2(delta)+jitter);
   float r=.30+.423*float((bits>>16)&255u)*(1./255.);
   float shear=float((bits>>24)&255u)*(.94/255.)-.47;
-  float st=.70+.70*float((more>>8)&255u)*(1./255.);
-  float flat=.074+.245*float(more&255u)*(1./255.);
+  // Keep both the hit and projected contact inside 1.5-.395 cells.
+  float st=.80+.60*float((more>>8)&255u)*(1./255.);
+  float flat=.057+.177*float(more&255u)*(1./255.);
   float2 q=float2(d.x+shear*d.y,st*d.y);
   float2 w=float2(viewSlope.x+shear*viewSlope.y,st*viewSlope.y)*flat;
   float2 l=float2(lightSlope.x+shear*lightSlope.y,st*lightSlope.y)*flat;
-  float a=1.+dot(w,w),b=dot(w,q),c=dot(q,q)-r*r;
-  float det=b*b-a*c;float h=(sqrt(max(det,0.))-b)/a;float z=h*flat;
-  float block=dot(q,l);float invL=rcp(1.+dot(l,l));float closest=max(0.,-block*invL);
-  float shadowDist=dot(q+l*closest,q+l*closest)+closest*closest;
-  float penumbra=1.-smoothstep(.74,1.36+aa*1.4,shadowDist/(r*r));
-  float contact=1.-smoothstep(.74,1.78,dot(q,q)/(r*r));
-  shade=max(shade,active*max(penumbra,.6*contact));
-  if(z>best&&det>0.&&active>.5){
-   best=z;float2 n=q+w*h;float cap=smoothstep(.61,.93,h/r);
-   float2 g=float2(n.x,shear*n.x+st*n.y)*flat/max(.14,h);
-   normal=lerp(g,float2(shear,st-1.)*.55,.56*cap);
-   float2 planes=round((normal+float2(st,shear))*2.8)/2.8-float2(st,shear);
-   normal=lerp(normal,planes,.76);
-   cover=smoothstep(0.,aa*r*1.5,det)*smoothstep(0.,aa*.7,h);
+  float a=1.+dot(w,w),b=dot(w,q),qq=dot(q,q);
+  float det=b*b-a*(qq-r*r);
+  float h=min((sqrt(max(det,0.))-b)/a,.55*r);
+  // One clamped projection onto the broken crown. The asymmetric cuts stay
+  // attached to their cell, including at negative world coordinates.
+  float turn=float((more>>12)&255u)*(1.30/255.)-.65;
+  float2 n=q+w*h;
+  float2 p=n+turn*float2(n.y,-n.x)+r*.45*float2(shear,st-1.);
+  float2 u=abs(p);
+  float edge=max(max(u.x,u.y),dot(u,float2(.63+.52*shear,.42+.4*st)));
+  float lip=r*(.848+.39*turn*turn)-edge;
+  // A missed envelope has det <= 0, and cannot win. Taper to zero on
+  // both the original envelope and the new fractures for footprint AA.
+  float z=min(min(h,2.24*lip),2.6*det)*flat*active;
+  // A short contact shadow on the binder. Reduce the oblique ray distance
+  // analytically rather than evaluating the closest 3D point twice.
+  float block=min(0.,dot(q,l));
+  float shadowDist=qq-block*block/(1.+dot(l,l));
+  shade=max(shade,active*saturate(1.68-1.48*shadowDist/(r*r)));
+  if(z>best){
+   best=z;shape=float4(r,shear,st,flat);cut=float4(p,turn,lip);
    fleck=float((more>>16)&255u)*(1./255.);
-   rough=.83-.22*flat-.23*step(.88,fleck);
   }
  }
- float a=weight*cover;float exposure=lerp(.63,1.04,smoothstep(0.,.31,best));
+ float r=shape.x,shear=shape.y,st=shape.z,flat=shape.w;
+ float2 p=cut.xy/r,u=abs(p);float turn=cut.z;
+ float2 bevel=u.x>u.y?float2(1.,0.):float2(0.,1.);
+ float2 diagonal=float2(.63+.52*shear,.42+.4*st);
+ bevel=dot(u,diagonal)>max(u.x,u.y)?diagonal:bevel;
+ bevel*=sign(p);
+ // A shallow split across the polished face and a steeper, worn bevel.
+ float2 axis=float2(.87-.35*turn,turn-.4*shear);
+ float split=clamp((dot(p,axis)+.26*shear)*r/(aa+.012),-1.,1.);
+ float2 roof=float2(.52*(st-1.)+.25*turn,.65*shear)+.25*split*axis;
+ float rim=1.-smoothstep(.034*r,.175*r+aa,cut.w);
+ float2 g=lerp(roof,.94*bevel,rim);
+ g+=turn*float2(-g.y,g.x);
+ float2 normal=float2(g.x,shear*g.x+st*g.y)*(.20+flat);
+ float cover=smoothstep(0.,aa*1.67*flat,best);
+ float a=weight*cover;
+ float exposure=lerp(.63,.87,smoothstep(.006,.135,best));
  float3 mineral=lerp(float3(.31,.32,.34),float3(1.96,1.89,1.76),fleck);
  mineral+=smoothstep(.81,.995,fleck)*float3(.59,.65,.78);
  float mica=saturate(1.-abs(fleck-.53)*6.);
- mineral*=lerp(float3(1.,1.,1.),float3(1.14,.86,.65),mica);
+ mineral*=lerp(float3(1.,1.,1.),float3(1.07,.92,.81),mica);
  skin.tint=lerp(skin.tint,mineral*exposure,a);
- skin.slope=lerp(skin.slope,normal+.065*skin.slope,a);
- skin.cavity*=1.-weight*.73*shade*(1.-smoothstep(.012,.19,best));
- skin.rough=lerp(skin.rough,rough-.21*wet,a);
+ skin.slope=lerp(skin.slope,normal+.28*skin.slope,a);
+ skin.cavity*=1.-weight*.45*shade*(1.-.42*cover);
+ float rough=.84-.25*flat-.16*step(.88,fleck);
+ skin.rough=lerp(skin.rough,rough-.16*wet,a);
+ return a;
 }
 #endif
 

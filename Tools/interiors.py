@@ -354,10 +354,10 @@ def interior(g, seed, kind):
                 for j in range(18):
                     box('bamboo',-3.65+j*.132,.63,4.33,.038,.934,.04)
         if northern and kind=='cafe':
-            # Long single-slab communal table and a small window seat.
-            table(2.67,3.94,1.246,3.763,.814)
+            # Two paired tables leave an 808 mm crossing to the window seats.
+            for center in (2.692,5.188):table(2.67,center,1.246,1.688,.814)
             for j in range(4):
-                zz=2.636+.869*j
+                zz=(2.288,3.093,4.786,5.591)[j]
                 seat(1.698,zz)
                 seat(3.62,zz)
                 if j!=1:setting(2.454,.814,zz,True)
@@ -390,7 +390,9 @@ def interior(g, seed, kind):
                 cyl('wood',px,.808,pz,.627,.072,16)
                 cyl('black',px,.469,pz,.064,.649,8)
                 cyl('black',px,.139,pz,.308,.073,10)
-                block(px,pz,1.114,1.114,.844)
+                # Fit the 16-sided tea table with crossing narrow collision boxes.
+                for w,d in ((.20,1.262),(.58,1.138),(.904,.904),(1.138,.58),(1.262,.20)):
+                    block(px,pz,w,d,.844)
                 for j in (-1,1):
                     seat(px,pz+j*.858,j)
                 setting(px,.844,pz+.313,True)
@@ -421,6 +423,7 @@ def interior(g, seed, kind):
             box('dark',x,.319,z,1.184,.151,1.171)
             box('stone',x,.395,z,.964,.026,.962)
             block(x,z,1.184,1.171,.407,.24)
+            block(x,z,.85,.366,1.367,.407)
             if near:
                 for i in (-1,1):
                     box('wood',x+.538*i,.427,z,.11,.089,1.187)
@@ -454,15 +457,15 @@ def interior(g, seed, kind):
         box('green',x,.816,z+1.108,2.166,.581,.146,10)
         for i in (-1,0,1):
             box('green',x+i*.71,.527,z+.789,.684,.147,.517)
-        table(x,z-.133,1.291,.688,.602)
+        table(x,z-.54,1.291,.688,.602)
         if near:
             for j in (-1,1):
                 box(stain,x+j*1.109,.483,z+.835,.086,.755,.674)
                 box(cloth,x+j*.753,.783,z+.907,.404,.395,.129,16,0,6*j)
-            box('paper',x+.199,.617,z-.179,.399,.029,.251,0,-7)
-            box(stain,x+.232,.638,z-.179,.276,.015,.214,0,12)
-            box('cloth',x+.232,.653,z-.179,.241,.019,.188,0,12)
-            cup(x-.36,.605,z-.185,'white',True)
+            box('paper',x+.199,.617,z-.586,.399,.029,.251,0,-7)
+            box(stain,x+.232,.638,z-.586,.276,.015,.214,0,12)
+            box('cloth',x+.232,.653,z-.586,.241,.019,.188,0,12)
+            cup(x-.36,.605,z-.592,'white',True)
         cabinet(x, z-1.113,2.169,.347,.783)
         if near:
             for i in range(24):
@@ -617,19 +620,19 @@ def interior(g, seed, kind):
             ikebana(-1.956,.881,9.993,1.137)
         else:
             # Working joiner's bench, wood plane, stopped shavings and gouges.
-            table(2.148,6.668,1.331,2.77,.869)
-            box('wood',2.22,.929,6.567,.68,.117,1.788)
-            box('bamboo',1.908,1.035,6.566,.136,.096,.321,0,8)
-            box('tin',1.91,1.109,6.539,.096,.149,.018,25)
-            box('dark',2.69,.987,7.618,.162,.243,.232)
+            table(1.988,6.668,1.331,2.77,.869)
+            box('wood',2.06,.929,6.567,.68,.117,1.788)
+            box('bamboo',1.748,1.035,6.566,.136,.096,.321,0,8)
+            box('tin',1.75,1.109,6.539,.096,.149,.018,25)
+            box('dark',2.53,.987,7.618,.162,.243,.232)
             for j in range(5):
-                x=1.73+.17*j
+                x=1.57+.17*j
                 box('wood',x,.891,7.701,.052,.048,.274)
                 box('tin',x,.891,7.458,.023+.009*j,.021,.227)
                 box('brass',x,.891,7.563,.059,.053,.035)
             if near:
                 for j in range(17):
-                    x=rand(1.627,1.815)
+                    x=rand(1.467,1.655)
                     z=rand(5.692,7.289)
                     for k in range(4):
                         box('bamboo',x+.015*k,.874+.01*k,z+.018*math.cos(k),.028,.009,.02,0,10*j,k*21)

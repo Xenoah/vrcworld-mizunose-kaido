@@ -47,7 +47,7 @@ public static class HidaSetup {
  [MenuItem("Mizunose/1. Prepare SDK and textures")]
  public static void Init(){
   PlayerSettings.colorSpace=ColorSpace.Linear;PlayerSettings.companyName="Xenoah";PlayerSettings.productName="Hida Mizunose";
-  foreach(string name in new[]{"HidaLight","HidaDrive"}){
+  foreach(string name in new[]{"HidaLight","HidaDrive","HidaRestSeat"}){
    string p="Assets/Hida/"+name;
    if(!File.Exists(p+".cs")||File.Exists(p+".asset"))continue;
    var u=ScriptableObject.CreateInstance<UdonSharpProgramAsset>();
@@ -72,6 +72,14 @@ public static class HidaSetup {
    t.textureType=norm?TextureImporterType.NormalMap:TextureImporterType.Default;
    t.npotScale=TextureImporterNPOTScale.None;
    t.sRGBTexture=!(norm||mask);t.mipmapEnabled=true;t.anisoLevel=8;t.maxTextureSize=2048;t.textureCompression=TextureImporterCompression.CompressedHQ;
+   if(f.EndsWith("roomContact.png")){
+    t.textureType=TextureImporterType.Default;
+    var bc=t.GetPlatformTextureSettings("Standalone");
+    bc.name="Standalone";bc.overridden=true;bc.format=TextureImporterFormat.BC4;
+    bc.maxTextureSize=2048;bc.compressionQuality=100;t.SetPlatformTextureSettings(bc);
+    t.sRGBTexture=false;t.wrapMode=TextureWrapMode.Clamp;
+    t.anisoLevel=4;t.alphaSource=TextureImporterAlphaSource.None;
+   }
    if(f.Contains("Tree")||f.Contains("reed")){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.42f;t.wrapMode=TextureWrapMode.Clamp;}
    t.SaveAndReimport();
   }

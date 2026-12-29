@@ -344,6 +344,8 @@ def dress(S,road,grade,edo):
     g=Geo(S,'Street_LakesideStop')
     place(g,1,45.4,5.132)
     _stop(g)
+    place(g,-1,47.10,4.76)
+    _stop(g)
     place(g,1,47.7,5.471)
     _bench(g)
     place(g,1,49.22,5.414)

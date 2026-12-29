@@ -37,9 +37,20 @@ Shader "Hida/Kaido Asphalt" {
    UNITY_BRANCH if(m>.001){
     float2 w=V.xz/max(.29,V.y);float2 l=L.xz/max(.34,L.y);
     float3 b=kField(cell,d,66,523u);s.tint=1+m*(b.x-.5)*.52;s.slope=m*.15*b.yz;
-    kMinerals(s,cell,d,106,627u,w,l,m,.81,wet,fp);
+    float exposed=kMinerals(s,cell,d,106,627u,w,l,m,.81,wet,fp);
+    // Binder and abraded faces share the very finest grit. It fades out
+    // before fine aggregate and uses no additional texture lookup.
+    float grit=m*(1.-smoothstep(.00016,.00036,fp));
+    UNITY_BRANCH if(grit>.001){
+     float3 fines=kField(cell,d,1961,10631u);
+     s.tint*=1.+grit*.46*(fines.x-.5);
+     s.slope-=grit*.18*fines.yz;
+    }
     float f=m*(1-smoothstep(.0007,.0028,fp))*(1-smoothstep(.8,2.8,dist));
-    UNITY_BRANCH if(f>.001)kMinerals(s,cell,d,372,397u,w,l,f*.78,.58,wet,fp);
+    // Fine grains settle preferentially between larger pieces.
+    UNITY_BRANCH if(f>.001)kMinerals(s,cell,d,372,397u,w,l,f*(.78-.39*exposed),.58,wet,fp);
+    // Repairs show slightly less exposed mineral. Leave distant asphalt alone.
+    s.tint=lerp(1.,s.tint,1.-.24*patchMask*m);
    }
    o.Albedo=road*(1-.34*wet-.27*patchMask)*lerp(1,s.tint,.78)*(.89+tide.x*.19);
    o.Occlusion=max(.32,s.cavity);o.Normal=normalize(float3(N.xy*.82+s.slope*.72,1));

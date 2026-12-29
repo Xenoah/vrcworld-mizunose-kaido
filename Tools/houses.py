@@ -303,12 +303,14 @@ def shell(g,seed,kind):
     # The floor and the walls are collider primitives. All trim is cosmetic.
     block('wood',0,.0,6,9,.20,12)
     block('dark',0,3.30,6,9,.20,12)
-    block('plaster',0,1.65,11.86,8.40,3.10,.28)
+    b('plaster',0,1.65,11.86,8.40,3.10,.28)
+    # Include the closed shoji in the back wall and pillar trim in both side walls.
+    if near:g.hit(0,1.65,11.7505,8.40,3.10,.499)
     block(post,0,2.81,.19,2.1,.78,.38)
     for s in (-1,1):
         x=s*4.35
         if near:
-            g.hit(x,1.65,6,.30,3.1,12)
+            g.hit(s*4.286,1.65,6,.428,3.1,12)
             g.hit(s*2.625,1.65,.19,3.15,3.10,.38)
         for lo,hi in ((.38,2.20),(4.40,7.50),(9.70,12)):
             b('plaster',x,1.65,(lo+hi)*.5,.30,3.10,hi-lo)

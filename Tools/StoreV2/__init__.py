@@ -414,7 +414,7 @@ def dress(g, i, kind):
         kettle(-2.364,.89,10.474,'tin')
         if north:
             for j in range(4):
-                z=2.636+.869*j
+                z=(2.288,3.093,4.786,5.591)[j]
                 if j!=1:tea_sweets(2.772,.814,z-.189,j%2)
             for j in range(6):
                 x=1.774+.358*j
@@ -493,5 +493,5 @@ def dress(g, i, kind):
         else:
             hearth(2.62,9.96)
             kettle(3.632,.931,1.367,'tin')
-            tea_sweets(2.223,.602,4.761,False)
+            tea_sweets(2.223,.602,4.315,False)
             box_gifts(3.579,.931,2.922,.17)

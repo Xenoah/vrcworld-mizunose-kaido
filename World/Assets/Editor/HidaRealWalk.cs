@@ -69,6 +69,15 @@ public static class HidaRealWalk
         data.requested=Option("-hidaRoutes","shops,crossing,pier");
         foreach(string token in data.requested.Split(',')){
             string key=token.Trim();
+            if(key=="guests"){
+                foreach(var item in HidaGuestPaths.All){
+                    var pts=item.Points(plan);
+                    paths.Add(new PathSpec{name=item.name,points=pts,back=both});
+                    data.plannedLegs+=both?2:1;
+                    for(int j=1;j<pts.Length;j++)data.plannedMetres+=Flat(pts[j]-pts[j-1]).magnitude*(both?2:1);
+                }
+                continue;
+            }
             if(key=="spawn_to_edo"){
                 if(paths.Count>0)throw new ArgumentException("The spawn walk must be first.");
                 var desc=Obj.FindObjectOfType<VRCSceneDescriptor>();

@@ -5,6 +5,8 @@ Shader "Hida/Valley surface"
         _MainTex ("Albedo", 2D) = "white" {}
         [Normal][NoScaleOffset] _BumpMap ("Tangent normal", 2D) = "bump" {}
         [NoScaleOffset] _ARH ("AO / roughness / height", 2D) = "white" {}
+        [NoScaleOffset] _ShopContact ("Furniture footprint", 2D) = "white" {}
+        _FloorWeight ("Floor contact", Range(0,1)) = 1
         _NormalStrength ("Detail strength", Range(0,1.5)) = .75
         _ParallaxDepth ("Relief in UV", Range(0,.016)) = .002
         _Variation ("Broad tonal variation", Range(0,1)) = .18
@@ -22,11 +24,16 @@ Shader "Hida/Valley surface"
         #pragma target 3.5
         #pragma surface surf Standard fullforwardshadows addshadow vertex:shadeVertex
         #pragma shader_feature_local _ HIDA_PBR HIDA_SIGN
+        #pragma shader_feature_local _ HIDA_FLOOR
         #include "UnityCG.cginc"
 
         sampler2D _MainTex, _BumpMap, _ARH;
         half _NormalStrength,_ParallaxDepth,_Variation,_GroundMix,_Metal;
         float4 _MainTex_TexelSize;
+        #if defined(HIDA_FLOOR)
+        sampler2D _ShopContact;
+        half _FloorWeight;
+        #endif
         float _SignCells;
         struct Input
         {
@@ -41,6 +48,9 @@ Shader "Hida/Valley surface"
         {
             UNITY_INITIALIZE_OUTPUT(Input,o);
             o.shelterTone=half2(v.texcoord3.x,.5h);
+            #if defined(HIDA_FLOOR)
+            o.shelterTone=v.texcoord3.xy;
+            #else
             #if defined(HIDA_PBR)
                 // Slow weathering across adjacent panels. Never magnify fibre
                 // ridges or tile joints into bands on a second 25 m scale.
@@ -50,6 +60,7 @@ Shader "Hida/Valley surface"
                                        dot(p,float3(-1.313,.937,.619)));
                     o.shelterTone.y+=dot(sin(phase),float2(.157,.113));
                 }
+            #endif
             #endif
         }
         void surf (Input IN, inout SurfaceOutputStandard o)
@@ -90,7 +101,11 @@ Shader "Hida/Valley surface"
                 half3 n=half3(0,0,1);
                 UNITY_BRANCH if(normalWeight>0)
                     n=UnpackNormal(tex2Dgrad(_BumpMap,corrected,dx,dy));
+                #if defined(HIDA_FLOOR)
+                half wave=.5h;
+                #else
                 half wave=IN.shelterTone.y;
+                #endif
                 float2 macro=(IN.worldPos.xz+IN.worldPos.y*float2(.57,-.328))*.0391;
                 float2 mdx=ddx(macro),mdy=ddy(macro);
                 UNITY_BRANCH
@@ -159,7 +174,16 @@ Shader "Hida/Valley surface"
                     +half3(.112,.047,.012)*glass*dusk*lerp(.112,1,occupancy);
             #endif
             // Diffuse accessibility is stored independently from albedo.
-            o.Occlusion *= 1.0h - saturate(IN.shelterTone.x);
+            #if defined(HIDA_FLOOR)
+                // Projected static furniture only. The Standard direct pass
+                // uses an unshadowed wash light, so attenuate it gently as well.
+                half lost=(1.0h-tex2D(_ShopContact,IN.shelterTone.xy).r)*_FloorWeight;
+                o.Occlusion *= (1.0h-.76h*lost)*(1.0h-.134h*frac(2*IN.shelterTone.y));
+                o.Albedo *= 1.0h-.445h*lost;
+                o.Smoothness *= 1.0h-.21h*lost;
+            #else
+                o.Occlusion *= 1.0h - saturate(IN.shelterTone.x);
+            #endif
         }
         ENDCG
     }

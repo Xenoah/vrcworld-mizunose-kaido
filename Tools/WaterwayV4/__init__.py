@@ -10,7 +10,7 @@ from random import Random
 def _covered(old,z):
     if old:
         return z%16 in (11,12,13) or min(abs(z+16),abs(z-84)) < 4
-    return z%12 in (0,1,10,11)
+    return z%12 in (0,1,10,11) or 42<=z<46
 
 
 def _active(old,z):

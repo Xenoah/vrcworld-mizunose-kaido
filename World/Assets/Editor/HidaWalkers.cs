@@ -168,7 +168,10 @@ public static partial class HidaWalkers
             float tip=Fall(x,.022f)*Fall(y-.064f,.018f);
             float bridge=Fall(x,.017f)*Fall(y-.079f,.042f);
             float lip=Fall(x,.026f)*Fall(y-.033f,.012f);
-            return f+.0043f*cheek-.0048f*orbit+.015f*tip*ridge+.008f*bridge+.0029f*lip;
+            float wing=Fall(Mathf.Abs(x)-.011f,.0095f)*Fall(y-.058f,.0098f);
+            float philtrum=Fall(x,.004f)*Fall(y-.044f,.008f);
+            return f+.0043f*cheek-.0048f*orbit+.0135f*tip*ridge+.008f*bridge
+                +.0047f*wing+.0029f*lip-.0011f*philtrum;
         }
         void Portrait(int complexion,int hair,int cloth){
             float jaw=new[]{1.06f,.915f,.96f,1.12f,1.017f,1.088f,.914f,1.096f,.952f}[Identity];
@@ -181,11 +184,12 @@ public static partial class HidaWalkers
             // Dense rings concentrate topology at the mouth, bridge and orbit.
             // The nose, philtrum, cheek and brow are continuous with the face.
             Ring[] sections={
-                R(-.014f,.03f*jaw,.042f,.046f),R(.002f,.049f*jaw,.058f,.036f),
-                R(.019f,.066f*jaw,.075f,.025f),R(.03f,.071f*jaw,.083f,.02f),
-                R(.037f,.074f*jaw,.086f,.017f),R(.05f,.078f,.091f,.014f),
-                R(.056f,.08f,.093f,.012f),R(.063f,.082f,.095f,.011f),
-                R(.069f,.083f,.096f,.01f),R(.079f,.085f,.098f,.008f),
+                R(-.014f,.033f*jaw,.042f,.046f),R(.002f,.049f*(.25f+.75f*jaw),.058f,.036f),
+                R(.019f,.065f*(.34f+.66f*jaw),.075f,.025f),R(.03f,.071f*(.50f+.50f*jaw),.083f,.02f),
+                R(.037f,.074f*(.57f+.43f*jaw),.086f,.017f),R(.05f,.078f*(.70f+.30f*jaw),.091f,.014f),
+                R(.056f,.08f*(.824f+.176f*jaw),.093f,.012f),R(.059f,.081f*(.86f+.14f*jaw),.094f,.011f),
+                R(.063f,.082f*(.91f+.09f*jaw),.095f,.011f),R(.069f,.083f*(.95f+.05f*jaw),.096f,.01f),
+                R(.079f,.085f,.098f,.008f),R(.086f,.0855f,.0985f,.0075f),
                 R(.091f,.086f,.099f,.007f),R(.101f,.087f,.1f,.006f),
                 R(.115f,.088f,.101f,.006f),R(.144f,.088f,.1f,.004f),
                 R(.186f,.082f,.094f,.001f),R(.212f,.063f,.071f),R(.228f,.033f,.043f)
@@ -194,11 +198,12 @@ public static partial class HidaWalkers
             if(bi<0){bi=bones.Count;bones.Add(head);}
             var mat=walk.worldToLocalMatrix*head.localToWorldMatrix;
             int k0=coords.Count;
-            const int sides=40;
+            const int sides=42;
             for(int j=0;j<sections.Length;j++){
                 var r=sections[j];
                 for(int k=0;k<sides;k++){
                     float a=2*Mathf.PI*k/sides;
+                    a-=.565f*Mathf.Sin(a);
                     float x=Mathf.Sin(a)*r.x,z=Mathf.Cos(a)*r.z+r.d;
                     if(z>.024f)z=Depth(x,r.y,z,ridge);
                     coords.Add(mat.MultiplyPoint3x4(P(x,r.y,z)));
@@ -214,49 +219,22 @@ public static partial class HidaWalkers
             for(int s=-1;s<=1;s+=2){
                 // Monolid / double-lid variation. The iris and glints are
                 // animated with the existing blink so no eye parts stay open.
-                float eye=.0322f*s;
-                int sclera=Mix(0xe9d9c8,complexion,15);
-                for(int k=0;k<10;k++){
-                    float a=k*.2f-1,b=a+.2f;
-                    float x1=eye+.014f*a,x2=eye+.014f*b;
-                    float z1=-.0003f-.0064f*s*a-.0018f*a*a;
-                    float z2=-.0003f-.0064f*s*b-.0018f*b*b;
-                    float hi1=.0048f*(1-a*a)+s*cant*a,hi2=.0048f*(1-b*b)+s*cant*b;
-                    float lo1=-.0034f*(1-a*a)+s*cant*a,lo2=-.0034f*(1-b*b)+s*cant*b;
-                    Strip(eyes,sclera,P(x1,lo1-.0003f,z1),P(x2,lo2-.0003f,z2),P(x2,hi2+.0003f,z2),P(x1,hi1+.0003f,z1));
-                    // Close the orbital rim into the face, including side views.
-                    Strip(eyes,complexion,P(x1,hi1+.0014f,z1),P(x2,hi2+.0014f,z2),
-                        P(x2,hi2+.0058f,z2-.0048f),P(x1,hi1+.0058f,z1-.0048f));
-                    Strip(eyes,complexion,P(x1,lo1-.0047f,z1-.0048f),P(x2,lo2-.0047f,z2-.0048f),
-                        P(x2,lo2-.0011f,z2),P(x1,lo1-.0011f,z1));
-                    Strip(eyes,ink,P(x1,hi1,z1+.0006f),P(x2,hi2,z2+.0006f),
-                        P(x2,hi2+.0016f,z2+.0008f),P(x1,hi1+.0016f,z1+.0008f));
-                    Strip(eyes,shadow,P(x1,lo1-.0014f,z1-.0002f),P(x2,lo2-.0014f,z2-.0002f),
-                        P(x2,lo2,z2+.0003f),P(x1,lo1,z1+.0003f));
-                }
-                Loft(eyes,0x493328,P(eye,.00035f,.0011f),Quaternion.Euler(0,s*23,0),9,
-                    R(-.0042f,.0021f,.001f),R(-.001f,.0047f,.0015f),R(.0039f,.0042f,.001f));
-                O(eyes,0x241d19,eye,.0008f,.0027f,.0029f,.0031f,.0013f,6);
-                O(eyes,0xf9e7cc,eye-.0013f,.0021f,.00397f,.001f,.00086f,.00072f,5);
-                Band(head,shadow,P(s*.022f,.084f,.101f),P(s*.046f,.084f,.093f),.0015f,.0014f,5);
-                Band(head,brow,P(s*.017f,.112f,.106f),P(s*.036f,.115f+cant,.098f),.0032f,.0039f,6);
-                Band(head,brow,P(s*.036f,.115f+cant,.098f),P(s*.058f,.11f,.082f),.0021f,.003f,6);
-                O(head,blush,s*.011f,.057f,.111f,.006f,.0049f,.0054f,7);
-                O(head,0x83483a,s*.0088f,.053f,.1139f,.0036f,.00125f,.002f,6);
-                Band(head,lip,P(0,.0348f,.1069f),P(s*.007f,.0357f,.1061f),.0019f,.0019f,6);
-                Band(head,lip,P(s*.007f,.0357f,.1061f),P(s*.02f,.0331f+smile,.1009f),.0015f,.0016f,6);
-                Band(head,0x79413a,P(0,.033f,.1081f),P(s*.019f,.0326f+smile,.1016f),.00082f,.0012f,5);
-                O(head,shadow,s*.091f,.081f,.013f,.0064f,.0168f,.0091f,6);
-                O(head,complexion,s*.091f,.065f,.017f,.0068f,.0088f,.0077f,6);
+                StreetEye(s,complexion,shadow,ink,cant,ridge);
+                StreetBrow(s,brow,cant);
+                StreetFeatures(s,complexion,hair,blush,shadow,ridge);
             }
-            O(head,Mix(lip,complexion,46),0,.0306f,.1056f,.0147f,.0028f,.0029f,8);
+            StreetMouth(complexion,lip,smile);
             int strand=Mix(hair,0xb79670,index==4?26:14);
-            for(int j=0;j<9;j++){
+            bool visor=!edo&&(index==0||index==3);
+            if(!visor&&Identity!=7)for(int j=0;j<9;j++){
                 float x=(j-4)*.0163f;
                 float reach=Mathf.Abs(x)/.07f;
                 float z=.104f-.033f*reach*reach;
-                float drop=.025f+.0031f*((j*3+Identity)%5);
-                float sweep=(skirt||index==1?-.012f:.008f);
+                float drop=.018f+.007f*(1f-reach)+.005f*Mathf.Sin(j*.71f+Identity*1.6f);
+                if(Identity==6)drop*=.69f;
+                if(Identity==4)drop*=.53f;
+                float sweep=skirt||index==1?-.013f:.009f;
+                if(Identity==8||Identity==4)sweep=(j-3.5f)*.0037f;
                 Loft(head,j%3==0?strand:hair,P(x,.176f,z-.004f),
                     Quaternion.Euler(-14f,0,Mathf.Atan2(sweep,drop)*Mathf.Rad2Deg),6,
                     R(-drop,.0018f,.0026f),R(-drop*.49f,.011f,.0075f),R(.008f,.012f,.007f));
@@ -270,6 +248,10 @@ public static partial class HidaWalkers
                     Band(head,j%2==1?hair:strand,P(s*(.029f+.015f*j),.174f,-.086f+.006f*j),
                         P(s*(.012f+.019f*j),.055f-.018f*f,-.101f+.011f*j),.012f,.009f,6);
                 }
+            }
+            if(Identity==7){
+                Loft(head,0xbba98e,P(0,0,.005f),Quaternion.identity,22,
+                    R(.132f,.091f,.104f),R(.152f,.095f,.107f),R(.159f,.096f,.107f));
             }
             if(edo && !skirt){
                 // Radial ribs follow the pitch of the wide travel hat.
@@ -347,14 +329,13 @@ public static partial class HidaWalkers
             int accent=new[]{0xb98643,0x485340,0x996956,0x8d4438,0x6e322c,0x854431,0xdfc18a,0x8c733a,0x94516d}[Identity];
             for(int s=-1;s<=1;s+=2){
                 // Turned lapel, inset piping, a raised fold and cuff piping.
-                Band(chest,stitch,P(s*.099f,.363f,.079f),P(s*.122f,.292f,.086f),.0041f,.0048f,6);
-                Band(chest,Mix(cloth,0x1b1110,18),P(s*.119f,.25f,.084f),P(s*.102f,.131f,.088f),.0045f,.0041f,6);
-                Band(chest,cloth,P(s*.136f,.109f,.045f),P(s*.119f,.045f,.072f),.009f,.006f,6);
                 if(edo){
                     Transform sleeve=forearm[s<0?0:1];
                     for(int k=0;k<5;k++){
                         float t=k*.039f;
-                        Band(sleeve,k%2==0?stitch:accent,P(s*.082f,-.187f+t,-.046f),P(s*.082f,-.169f+t,-.024f),.003f,.003f,5);
+                        float x=s*(.082f-.0034f*k);
+                        Band(sleeve,k%2==0?stitch:accent,P(x,-.187f+t,-.046f+.003f*k),
+                            P(x,-.169f+t,-.024f+.003f*k),.003f,.003f,5);
                     }
                     Band(chest,stitch,P(s*.058f,.021f,-.119f),P(s*.119f,.016f,-.089f),.006f,.004f,5);
                 } else {
@@ -487,22 +468,16 @@ public static partial class HidaWalkers
             Form(hip,lower,R(-.089f,.147f,.116f),R(.018f,.165f,.118f),R(.148f,.138f,.103f));
             if(skirt||edo)
                 Form(hip,cloth,R(skirt?-.268f:-.135f,.203f,.177f),R(-.055f,.179f,.132f),R(.153f,.153f,.119f));
-            Form(chest,cloth,R(-.155f,.162f,.129f),R(.025f,.141f,.115f),R(.188f,.16f,.114f,.005f),
-                R(.295f,.181f,.112f,.004f),R(.359f,.194f,.095f),R(.39f,.145f,.083f),R(.41f,.075f,.064f));
+            StreetCoat(cloth,trim,cream);
             Form(chest,skinColor,R(.369f,.056f,.049f),R(.5f,.052f,.051f,.01f));
             Form(chest,cream,R(.394f,.082f,.085f),R(.425f,.07f,.07f));
             if(edo){
-                Band(chest,cream,P(-.067f,.416f,.048f),P(.078f,.205f,.112f),.018f,.011f);
-                Band(chest,cream,P(.067f,.416f,.048f),P(-.089f,.19f,.111f),.018f,.011f);
-                Band(chest,trim,P(.088f,.40f,.058f),P(-.096f,.116f,.100f),.023f,.014f);
                 Form(chest,belt,R(-.071f,.164f,.129f),R(.045f,.151f,.121f));
                 Form(chest,cream,R(-.018f,.161f,.129f),R(-.006f,.161f,.129f));
                 if(skirt) O(chest,belt,0,.034f,-.142f,.135f,.111f,.062f);
                 Form(hip,trim,R(skirt?-.271f:-.138f,.206f,.180f),R(skirt?-.25f:-.117f,.205f,.179f));
             } else {
-                Band(chest,trim,P(0,-.145f,.129f),P(0,.348f,.108f),.008f,.007f);
-                for(int j=0;j<5;j++)O(chest,cream,.002f,-.093f+j*.095f,.13f-.002f*j,.006f,.006f,.005f,6);
-                Form(chest,trim,R(-.155f,.165f,.132f),R(-.133f,.164f,.131f));
+                Form(chest,trim,R(-.155f,.186f,.157f),R(-.133f,.182f,.154f));
                 if(index==3||index==4) {
                     Form(chest,trim,R(.364f,.102f,.106f),R(.438f,.078f,.092f));
                     O(chest,trim,0,.373f,-.094f,.119f,.12f,.063f);
@@ -518,15 +493,11 @@ public static partial class HidaWalkers
                 }
                 O(chest,cream,.033f,-.014f,.133f,.016f,.013f,.01f,7);
                 if(index%2==0) {
-                    Band(chest,0x87613a,P(-.103f,.382f,.068f),P(.086f,.143f,.116f),.016f,.011f);
+                    StreetPanel(0x87613a,0xb29360,.086f,.143f,-.091f,.378f,.012f,.014f,.009f,11);
                     O(hip,0x80502f,.123f,.014f,.105f,.077f,.086f,.047f,8);
                 }
             } else {
                 // Folded plackets, shirt pockets, a small tack and zipper tab.
-                for(int s=-1;s<=1;s+=2){
-                    Band(chest,cloth,P(.058f*s,.409f,.058f),P(.092f*s,.324f,.091f),.027f,.012f);
-                    Band(chest,trim,P(.025f*s,.365f,.103f),P(.061f*s,.409f,.068f),.005f,.006f,6);
-                }
                 if(!bag){
                     Loft(chest,trim,P(-.079f,.217f,.101f),Quaternion.Euler(0,-16,0),4,
                         R(-.041f,.048f,.008f),R(.041f,.052f,.008f));
@@ -572,13 +543,12 @@ public static partial class HidaWalkers
                     R(.009f,.058f,.101f,.027f),R(.046f,.053f,.063f));
                 Form(foot[i],edo?shoes:sole,R(-.075f,.06f,.135f,.055f),R(-.048f,.062f,.137f,.055f));
                 if(edo) Band(foot[i],belt,P(-.053f,-.022f,.091f),P(.053f,-.022f,.091f),.013f,.016f);
-                Form(arm[i],cloth,R(-.335f,.059f,.062f),R(-.241f,.059f,.068f),R(-.051f,.069f,.076f),R(.019f,.061f,.061f),R(.048f,.03f,.039f));
-                Form(forearm[i],cloth,R(-.244f,.043f,.049f),R(-.134f,.056f,.065f),R(.024f,.061f,.067f));
-                if(edo)Form(forearm[i],cloth,R(-.222f,.082f,.107f,-.03f),R(-.177f,.087f,.106f,-.031f),R(.021f,.066f,.078f));
-                Form(forearm[i],trim,R(-.257f,.047f,.052f),R(-.221f,.049f,.055f));
+                StreetSleeve(i,cloth,trim,cream);
                 HandsAndShoes(i,skinColor,cloth,shoes,trim,cream);
+                StreetToe(i,trim,shoes,cream);
             }
             Trade(cloth,trim,belt,cream);
+            StreetGear(cloth,belt,trim,cream);
             Portrait(skinColor,hair,cloth);
             Form(head,hair,R(.153f,.094f,.108f,.001f),R(.201f,.086f,.099f),R(.229f,.065f,.075f),R(.246f,.022f,.027f));
             O(head,hair,0,.112f,-.055f,.089f,.10f,.065f);
@@ -604,8 +574,7 @@ public static partial class HidaWalkers
             }
             if(skirt||index==1)O(head,hair,0,.143f,-.114f,.063f,.071f,.062f);
             if(edo && (index==0||index==2)) {
-                Form(head,0xb18a54,R(.168f,.253f,.253f),R(.184f,.253f,.253f),R(.277f,.057f,.057f),R(.28f,.047f,.047f));
-                Form(head,0x634731,R(.162f,.257f,.257f),R(.175f,.257f,.257f));
+                StreetKasa(cloth);
                 for(int s=-1;s<=1;s+=2)Band(head,0x6a5132,P(s*.108f,.179f,.04f),P(s*.011f,-.021f,.074f),.003f,.003f);
             } else if(edo) {
                 O(head,hair,0,.232f,-.055f,.057f,.046f,.052f);

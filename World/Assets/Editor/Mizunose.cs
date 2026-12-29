@@ -173,7 +173,7 @@ public static class Mizunose {
   Vector2 du=u>=v?new Vector2(u*along,0):new Vector2(0,u*.5f);
   Vector2 dv=u>=v?new Vector2(0,v*.5f):new Vector2(v*along,0);
   t[0]=start;t[1]=start+du;t[2]=start+du+dv;t[3]=start+dv;
-  return plank&&key=="board";
+  return plank;
  }
  static void Meshes(Transform root,Plan plan){
   // The binary source reuses amber for luminaires, crates and bottles.
@@ -212,7 +212,7 @@ public static class Mizunose {
       Color32 faceColor=color;
       var faceIndices=indices;
       if(joinery&&n==4&&TimberFace(p,t,region=="Interior",tier,key,ref faceColor)){
-       Material floorMat=Mat("wood");
+       Material floorMat=HidaFloorContact.Surface(Mat("wood"));
        if(!groups.TryGetValue(floorMat,out faceIndices))groups[floorMat]=faceIndices=new List<int>();
       }
       if(key=="amber"){
@@ -258,7 +258,8 @@ public static class Mizunose {
      if(touched){mesh.normals=normals;mesh.SetColors(colors);mesh.SetUVs(0,uv);}
     }
     mesh.RecalculateTangents();
-    HidaOcclusion.Bake(name,mesh);
+    HidaOcclusion.Bake(name,mesh,plan);
+    if(region=="Interior")HidaFloorContact.Assign(label,tier,mesh,plan);
     if(fresh)AssetDatabase.CreateAsset(mesh,path);else EditorUtility.SetDirty(mesh);
     g.AddComponent<MeshFilter>().sharedMesh=mesh;
     var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterials=materials.ToArray();
@@ -416,6 +417,7 @@ public static class Mizunose {
   Switch(root,path[16]+new Vector3(4.72f,1.46f,0));
   Switch(root,plan.Path("pier").Last()+new Vector3(1.25f,1.46f,1));
   Switch(root,ridge.Last()+new Vector3(1.4f,1.46f,-2.5f));
+  HidaSeats06.Place(root);
   AssetDatabase.SaveAssets();if(!EditorSceneManager.SaveScene(scene,scenePath))throw new IOException("Unable to save Mizunose scene");
   EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scenePath,true)};AssetDatabase.SaveAssets();
   Debug.Log("MIZUNOSE READY: "+scenePath);

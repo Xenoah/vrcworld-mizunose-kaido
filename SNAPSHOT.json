@@ -1,11 +1,6 @@
 {
-  "source": "4cd64c8b1465914776219504070c463458ed5816",
-  "release": "v0.5.0",
-  "archive": {
-    "Mizunose-Unity-v0.5.0.zip": {
-      "bytes": 230997896,
-      "sha256": "71b8bbbb4337e7b7644e103f886885799463c5e94db13e341aee3f642a4ef7a4"
-    }
-  },
+  "source": "d8b6eea1bdfd072733e3c6dbbb9f4b0acdc536a0",
+  "release": null,
+  "archive": {},
   "blenderSource": null
 }

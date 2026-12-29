@@ -60,16 +60,61 @@ public static class HidaOcclusion {
   return ds;
  }
  static readonly V3[] directions=Directions();
- public static void Bake(string label, Mesh mesh){
+ // Coarse room-scale escape to door and side apertures, independent of
+ // the mesh-local one metre field. All dimensions are metres in shell().
+ sealed class Shop {
+  readonly V3 centre,right,forward;
+  Shop(Mizunose.Hit floor){
+   centre=Mizunose.V(floor.pos);
+   var rotation=Quaternion.Euler(0,floor.yaw,0);
+   right=rotation*V3.right;forward=rotation*V3.forward;
+  }
+  public static Shop Match(string label,Mizunose.Plan plan){
+   if(plan==null||plan.hits==null)return null;
+   int end=label.LastIndexOf("_L",StringComparison.Ordinal);
+   if(end<=9)return null;
+   string id=label.Substring(9,end-9);
+   Mizunose.Hit floor=null;
+   foreach(var h in plan.hits){
+    if(!h.group.StartsWith("Town_")||h.group.Substring(5).Replace("_","")!=id)continue;
+    if(Abs(h.size[0]-9f)>.001f||Abs(h.size[1]-.2f)>.001f||Abs(h.size[2]-12f)>.001f)continue;
+    if(floor==null||h.pos[1]<floor.pos[1])floor=h;
+   }
+   return floor==null?null:new Shop(floor);
+  }
+  public float Loss(V3 world,V3 normal){
+   V3 p=world-centre;
+   float x=Abs(V3.Dot(p,right)),z=6f+V3.Dot(p,forward),y=p.y;
+   if(z<=.38f||z>11.74f||x>4.21f||y<.09f||y>3.21f)return 0f;
+   float dz=z-.38f;
+   float front=dz*dz/(dz*dz+14.44f);
+   float wx=4.2f-x;
+   float wz=Max(0f,Min(Abs(z-3.3f),Abs(z-8.6f))-1.1f);
+   float wy=Max(0f,Abs(y-1.75f)-.75f);
+   float window=1f/(1f+.85f*(wx*wx+wz*wz+wy*wy));
+   float depth=.286f*front*(1f-.59f*window);
+   // Only near-vertical faces at furniture feet. Never darken the
+   // horizontal floor twice, nor place marks under moving people.
+   float foot=Min(1f,Max(0f,(.34f-y)/.24f));
+   float contact=.098f*foot*foot*Max(0f,1f-Abs(normal.y));
+   const float strength=.65f; // 0 = baseline, 1 = stronger comparison
+   return strength*(depth+(1f-depth)*contact);
+  }
+ }
+ public static void Bake(string label, Mesh mesh,Mizunose.Plan plan=null){
   bool room=label.StartsWith("Interior_"),stall=label.StartsWith("Stall_");
   if(!room&&!stall&&!label.StartsWith("Edo_")&&!label.StartsWith("Town_"))return;
   if(label.EndsWith("_L2"))return;
   var p=mesh.vertices; var n=mesh.normals;
   var field=new Field(mesh.bounds,stall ? .051f : room ? .059f : .103f);
-  for(int i=0;i<p.Length;i++)p[i]=field.Loc(p[i]);
+  var shop=room?Shop.Match(label,plan):null;
+  var result=new Vector2[p.Length];
+  for(int i=0;i<p.Length;i++){
+   if(shop!=null&&n[i].sqrMagnitude>=.8f)result[i].x=shop.Loss(p[i],n[i]);
+   p[i]=field.Loc(p[i]);
+  }
   var indices=mesh.triangles;
   for(int i=0;i<indices.Length;i+=3)field.Face(p[indices[i]],p[indices[i+1]],p[indices[i+2]]);
-  var result=new Vector2[p.Length];
   Parallel.For(0,p.Length,new ParallelOptions{MaxDegreeOfParallelism=2},i=>{
     V3 normal=n[i];if(normal.sqrMagnitude<.8f)return;
     var a=V3.Cross(normal,Abs(normal.y)>.89f?V3.right:V3.up).normalized;
@@ -80,7 +125,9 @@ public static class HidaOcclusion {
      sum+=field.Probe(p[i],normal,ray);
     }
     float blocked=sum/directions.Length;
-    result[i]=new Vector2(Min(.75f,blocked*(room?1.25f:1.03f)),0);
+    float ao=Min(.75f,blocked*(room?1.25f:1.03f));
+    if(shop!=null)ao=Min(.798f,ao+(1f-ao)*result[i].x);
+    result[i]=new Vector2(ao,0);
   });
   mesh.uv4=result;
  }

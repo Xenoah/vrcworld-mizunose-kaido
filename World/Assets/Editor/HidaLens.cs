@@ -22,7 +22,7 @@ public static class HidaLens {
   var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
   var before=RenderTexture.active;
   c.targetTexture=rt;
-  string path=Path.Combine(Mizunose.Root,"Shots","Close05");
+  string path=Path.Combine(Mizunose.Root,"Shots","Close06");
   Directory.CreateDirectory(path);
   var report=new StringBuilder("name,eyeX,eyeY,eyeZ,targetX,targetY,targetZ,fov,night\n");
   var sw=Object.FindObjectOfType<HidaLight>();
@@ -31,7 +31,7 @@ public static class HidaLens {
    c.transform.position=p;c.transform.LookAt(t);c.fieldOfView=fov;
    c.Render();c.Render();RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
    RenderTexture.active=before;
-   File.WriteAllBytes(Path.Combine(path,"Close05_"+name+".png"),image.EncodeToPNG());
+   File.WriteAllBytes(Path.Combine(path,"Close06_"+name+".png"),image.EncodeToPNG());
    report.AppendLine(FormattableString.Invariant($"{name},{F(p)},{F(t)},{fov},{night}"));
   }
   try{
@@ -42,6 +42,16 @@ public static class HidaLens {
     Shot("Front_"+id,a[0]+U*1.53f-side*.8f,home+U*1.80f,55);
     Shot("Porch_"+id,home-f*3.1f+U*1.53f+side*.32f,home+U*1.25f+side*2.35f,47);
     Shot("Room_"+id,home+U*1.54f+f*5.6f,home+U*1.07f+side*2.6f+f*7.5f,62);
+    if(id=="soba60"||id=="cafe68"||id=="craft64"||id=="cafe92"){
+     var floor=HidaFloorContact.Bound();
+     var eye=home+U*1.31f+f*2.45f;
+     var aim=home+U*.17f+f*4.17f+side*1.93f;
+     float original=floor.GetFloat("_FloorWeight");
+     try{
+      floor.SetFloat("_FloorWeight",0);Shot("FootBare_"+id,eye,aim,60);
+      floor.SetFloat("_FloorWeight",1);Shot("Foot_"+id,eye,aim,60);
+     }finally{floor.SetFloat("_FloorWeight",original);}
+    }
     if(id=="soba60"||id=="inn88")Shot("Exit_"+id,home+U*1.55f+f*4.1f,home+U*1.35f,68);
    }
    foreach(var name in new[]{"Market_01","Market_02","Market_05","Pass_01","Pass_02","Pass_03","Kaido - packhorse and groom"}){
@@ -72,7 +82,8 @@ public static class HidaLens {
    Shot("Thatch",new Vector3(-.52f,14.19f,164.30f),new Vector3(5.1f,16.09f,166.07f),45);
    Shot("Gable",new Vector3(-4.92f,14.22f,169.54f),new Vector3(4.62f,17.88f,171.6f),69);
    Shot("ReedEnd",new Vector3(144.46f,15.44f,-10.64f),new Vector3(150.32f,17.06f,-8.61f),40);
-   Shot("MarketTable",new Vector3(-9.38f,8.70f,-62f),new Vector3(-12.12f,8.02f,-61.02f),55);
+   Shot("MarketTable",new Vector3(-9.62f,8.70f,-62f),new Vector3(-12.36f,8.02f,-61.02f),55);
+   Shot("SolarPair06",new Vector3(47.853677f,-0.810000f,-250.900000f),new Vector3(101.608870f,-0.810000f,-390.937064f),86);
    var lake=plan.shots.First(v=>v.name=="13_StarLake");
    Shot("ByTheWater",Mizunose.V(lake.eye),Mizunose.V(lake.target),63);
    var f0=plan.Path("crossing");
@@ -85,7 +96,7 @@ public static class HidaLens {
    if(sw&&sw.festival.activeSelf)sw.Interact();
    RenderTexture.active=before;c.targetTexture=null;RenderTexture.ReleaseTemporary(rt);
    Object.DestroyImmediate(image);Object.DestroyImmediate(g);
-   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close05.csv"),report.ToString());
+   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close06.csv"),report.ToString());
   }
  }
 }

@@ -41,7 +41,7 @@ def town():
    building(200+i*2+s//2,z,s,'yose',R.uniform(8.7,10.4),R.uniform(9,11.8),True,R.uniform(.56,1.57))
  for i,z in enumerate([-90,-85.5,-81,-76.5,-72,-67.5,-61,-56.6,-51.6,-44,-39.4,-34.7,-27,-21.7,-15,-10.1,-5,1.8,8.6,14,19,24.5]):
   for l in range(3):
-   g=group('Stall_%02d'%i,l,2).frame(road(z)-2.91,grade(z)+.078,z,slope(z)-90)
+   g=group('Stall_%02d'%i,l,2).frame(road(z)-3.15,grade(z)+.078,z,slope(z)-90)
    market.stall(g,i);g.hit(0,.54,.96,2.96,1.06,2.03)
    if l==0 and i%4==1:
     g.cyl('bamboo',1.56,1.53,-.01,.025,3.28)
@@ -93,12 +93,22 @@ def forest():
     if abs(a)<31 and abs(z)<283 or abs(z-36)<12 and abs(x-89)<59 or abs(z+104)<17 and x<0:
      g.cyl('bark',x,y+h*.23,z,h*.014,h*.65,7);g.hit(x,y+2,z,.28,5,.28);card(g,x,y-1.25,z,r,h+1.25,theta+.78,m)
    g.finish()
+ # The sellers, counters and awnings share the collider's local frame.
+ # Reeds should not pierce the slat decks or goods. Keep the RNG sequence.
+ awnings=[(b['pos'][0],b['pos'][2],cos(radians(b['yaw'])),sin(radians(b['yaw'])))
+          for b in S.hits if b['group'].startswith('Stall_')]
+ def in_market(x,z,r):
+  for cx,cz,c,s in awnings:
+   dx,dz=x-cx,z-cz
+   if abs(dx*c-dz*s)<1.6+r and -1.06-r<dx*s+dz*c<1.36+r:return True
+  return False
  for i in range(-7,12):
   g=group('Verge_'+str(i))
   for j in range(110):
    z=25*i+R.random()*25;x=road(z)+(R.choice((-1,1)))*R.uniform(4.35,5.45)
    if z<-152 or z>267 or z%12<2 or z%12>10 or abs(z+104)<2:continue
-   y=landY(x,z);h=R.uniform(.12,.53);card(g,x,y-.025,z,h*.7,h,R.random()*pi,'reed')
+   y=landY(x,z);h=R.uniform(.12,.53);angle=R.random()*pi
+   if not in_market(x,z,h*.7):card(g,x,y-.025,z,h*.7,h,angle,'reed')
   for j in range(75):
    z=25*i+R.random()*25;x=river(z)+R.choice([-1,1])*R.uniform(11,16);y=landY(x,z)
    if abs(z-36)>4:g.ell('rock',x,y+.17,z,R.uniform(.3,1.3),R.uniform(.32,.74),R.uniform(.4,1.38))

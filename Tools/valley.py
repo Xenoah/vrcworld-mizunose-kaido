@@ -93,7 +93,7 @@ def land():
     if not old and (z<-153 or z>=268):continue
     for r in [side+.045,side+.755]:
      g.beam('rock' if (z%7==2) else 'concrete' if not old else 'stone',(fn(z)+r,Y(z)-.162,z),(fn(z+1)+r,Y(z+1)-.162,z+1),.134,.35)
-    if (not old and z%12 in (0,1,10,11)) or (old and (z%16 in (11,12,13) or min(abs(z+16),abs(z-84))<4)):
+    if WaterwayV4._covered(old,z):
      g.frame(fn(z+.5)+side+.4,Y(z+.5),z+.5)
      g.box('wood' if old else 'rock',0,-.012,0,1.16,.081,.99);g.hit(0,-.012,0,1.16,.081,1.0);g.frame(0,0,0)
    WaterwayV4.dress(g,old,fn,Y,side,b,e)

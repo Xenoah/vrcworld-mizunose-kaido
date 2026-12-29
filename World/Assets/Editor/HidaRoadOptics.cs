@@ -42,7 +42,7 @@ public static class HidaRoadOptics {
   if(!Physics.Raycast(target+Vector3.up*.51f,Vector3.down,out var floor,.99f,~0,QueryTriggerInteraction.Ignore))throw new Exception("Missing surface");
   if(!floor.collider.name.Contains("Kaido"))throw new Exception("Expected asphalt, found "+floor.collider.name);
   target=floor.point;
-  var folder=Path.Combine(Mizunose.Root,"Shots","Road05",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+  var folder=Path.Combine(Mizunose.Root,"Shots","Road06",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
   Directory.CreateDirectory(folder);
   var log=new StringBuilder("slant_m,height_m,projected_mm_per_pixel,dry_or_wet,collider,samples,changed,MAE_RGB8,RMSE_RGB8,maxChannel\n");
   File.WriteAllText(Path.Combine(folder,"method.txt"),
@@ -63,7 +63,7 @@ public static class HidaRoadOptics {
     foreach(string label in new[]{"Flat","Grain","Wet"}){
      asphalt.SetFloat("_MicroRelief",label=="Flat"?0:1);
      asphalt.SetFloat("_Wet",label=="Wet"?.85f:.12f);
-     string name=FormattableString.Invariant($"Pavement05_{n:00}_{label}.png");
+     string name=FormattableString.Invariant($"Pavement06_{n:00}_{label}.png");
      c.Render();
      var sample=Frame(c,rt,tex,Path.Combine(folder,name));
      if(label=="Flat")baseline=sample;
@@ -76,6 +76,31 @@ public static class HidaRoadOptics {
     n++;
    }
    File.WriteAllText(Path.Combine(folder,"comparison.csv"),log.ToString(),new UTF8Encoding(false));
+   Vector3 patch=new Vector3(-10.728468f,6.864275f,-67.25f);
+   if(!Physics.Raycast(patch+Vector3.up*.50f,Vector3.down,out var pad,1f,~0,QueryTriggerInteraction.Ignore)||!pad.collider.name.Contains("Kaido"))
+    throw new Exception("Missing asphalt near repair strip");
+   patch=pad.point;
+   var tests=new[]{
+     new Vector4(.26f,51f,-15f,0f),new Vector4(.75f,14f,23f,0f),new Vector4(1.48f,52f,-19f,0f),new Vector4(.63f,9f,12f,1f)
+   };
+   var evidence=new StringBuilder("number,distance_m,pitch_deg,yaw_deg,target_x,target_y,target_z,collider,mode,samples,changed,MAE_RGB8,RMSE_RGB8,maxChannel\n");
+   int j=0;
+   foreach(var test in tests){
+    var aim=test.w==0?patch:target;
+    c.transform.rotation=Quaternion.Euler(test.y,test.z,0);
+    c.transform.position=aim-c.transform.forward*test.x;
+    Color32[] relief=null;
+    foreach (var label in new[]{"Dry","Wet"}){
+     asphalt.SetFloat("_MicroRelief",1);
+     asphalt.SetFloat("_Wet",label=="Wet"?.85f:.12f);
+     string name=FormattableString.Invariant($"Detail06_{j:00}_{label}.png");
+     c.Render();var sample=Frame(c,rt,tex,Path.Combine(folder,name));
+     if(label=="Dry")relief=sample;
+     else evidence.AppendLine(FormattableString.Invariant($"{j},{test.x:F3},{test.y:F1},{test.z:F1},{aim.x:F4},{aim.y:F4},{aim.z:F4},{(test.w==0?pad:floor).collider.name},{label},")+Difference(relief,sample));
+    }
+    j++;
+   }
+   File.WriteAllText(Path.Combine(folder,"repair.csv"),evidence.ToString(),new UTF8Encoding(false));
    Debug.Log("MIZUNOSE optics "+folder);
   }finally{
    asphalt.SetFloat("_Wet",wet);asphalt.SetFloat("_MicroRelief",micro);
