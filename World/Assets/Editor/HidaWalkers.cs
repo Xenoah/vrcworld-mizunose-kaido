@@ -69,7 +69,7 @@ public static partial class HidaWalkers
         public Ring(float y,float x,float z,float d=0){this.y=y;this.x=x;this.z=z;this.d=d;}
     }
     static Ring R(float y,float x,float z,float d=0) => new Ring(y,x,z,d);
-    class Rig {
+    partial class Rig {
         public Transform root,walk,hip,chest,head,eyes;
         public Transform[] leg=new Transform[2],shin=new Transform[2],foot=new Transform[2];
         public Transform[] arm=new Transform[2],forearm=new Transform[2];

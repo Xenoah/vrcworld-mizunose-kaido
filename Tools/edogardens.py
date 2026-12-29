@@ -101,6 +101,7 @@ def _rack(g,r,kind):
         if not g.lod:g.box('bamboo',x,.569,0,.059,.059,.636)
     g.box('bamboo',0,height,0,2*w+.525,.077,.081)
     if kind=='kaki':
+        import ReedV4
         for i in range(9):
             x=(i-4)*.223
             n=r.randrange(4,8)
@@ -110,10 +111,9 @@ def _rack(g,r,kind):
                 g.box('carrot',x+dx*.5,height-.069*(n+1),0,.085,n*.144,.068)
             else:
                 for j in range(n):
-                    u=x+dx*(j+1)/n
+                    u=x+dx*(.159+j*.144)/(.144*n+.094)
                     v=height-.159-j*.144
-                    g.ell('brown' if (i+j)%5==0 else 'carrot',u,v,0,.069,.077,.069,5)
-                    g.box('green',u,v+.057,0,.054,.023,.055)
+                    ReedV4.persimmon(g,u,v,i,j)
         return
     if kind=='indigo':
         # Open space between panels and subtle folds leave the pole visible.

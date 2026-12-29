@@ -1,6 +1,7 @@
 """Street-side stalls for Hida Kaido. Local metres, Y-up, counter faces -Z."""
 import math
 import random
+import MarketV4
 
 
 def stall(g, seed):
@@ -210,8 +211,7 @@ def stall(g, seed):
                     px=x+(i-2.5+.5*j)*.082+u(-.006,.006)
                     by=y+.039+j*.066
                     pz=z+u(-.038,.038)
-                    beam(mat,(px,by,pz-.204),(px+.01,by+.019,pz+.087),.037)
-                    g.ell(mat,px+.01,by+.019,pz+.085,.036,.038,.087,6)
+                    MarketV4.carrot(g,px,by,pz,i,j)
                     beam('leaves',(px,by+.02,pz+.138),(px+.02,by+.038,pz+.208),.02)
         else:
             small = name not in ('cabbage','radish')
@@ -231,7 +231,7 @@ def stall(g, seed):
                             g.ell(mat,px,by+.027,pz,s*.73,s*1.47,s*.75,6)
                             cyl('green',px,by+.027+s*1.47,pz,.024,.032,5)
                         else:
-                            g.ell(mat,px,by,pz,s,s*.97,s,7)
+                            MarketV4.fruit(g,name,mat,px,by,pz,s,layer,i,j)
                             if name == 'cabbage':
                                 for sign in (-1,1):
                                     g.ell('leaves',px+sign*s*.62,by-.003,pz,s*.47,s*.89,s*.88,5)
@@ -251,3 +251,6 @@ def stall(g, seed):
         quad('tag_'+str(card),(tx-.083,ty-.005,tz),(tx-.083,ty+.093,tz),
              (tx+.083,ty+.093,tz),(tx+.083,ty-.005,tz))
         box('tin',tx,ty-.004,tz,.028,.02,.008)
+        MarketV4.clip(g,tx,ty,tz)
+    if full:
+        MarketV4.dress(g,seed,fascia,skirt,h,apron)

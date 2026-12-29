@@ -34,7 +34,7 @@ public static class HidaFootage {
  static string V(Vector3 v)=>FormattableString.Invariant($"{v.x:F5},{v.y:F5},{v.z:F5}");
  static Vector3 Flat(Vector3 v){v.y=0;return v.normalized;}
  static void Init(){
-  frames=Path.Combine(Mizunose.Root,"RenderCache","Film03");
+  frames=Path.Combine(Mizunose.Root,"RenderCache","Film04");
   Directory.CreateDirectory(frames);
   foreach(var line in File.ReadLines(Path.Combine(Mizunose.Root,"Reports","Unity-trace.csv")).Skip(1)){
    if(!line.StartsWith("modern,")&&!line.StartsWith("entry_soba84,")&&!line.StartsWith("pier,"))continue;

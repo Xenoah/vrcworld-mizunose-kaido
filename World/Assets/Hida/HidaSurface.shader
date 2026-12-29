@@ -35,12 +35,22 @@ Shader "Hida/Valley surface"
             float3 viewDir;
             float4 color : COLOR;
             float facing : VFACE;
-            half sheltered;
+            half2 shelterTone;
         };
         void shadeVertex(inout appdata_full v,out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input,o);
-            o.sheltered=v.texcoord3.x;
+            o.shelterTone=half2(v.texcoord3.x,.5h);
+            #if defined(HIDA_PBR)
+                // Slow weathering across adjacent panels. Never magnify fibre
+                // ridges or tile joints into bands on a second 25 m scale.
+                if(_GroundMix<.001h){
+                    float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+                    float2 phase=float2(dot(p,float3(.731,.513,1.157)),
+                                       dot(p,float3(-1.313,.937,.619)));
+                    o.shelterTone.y+=dot(sin(phase),float2(.157,.113));
+                }
+            #endif
         }
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
@@ -74,14 +84,19 @@ Shader "Hida/Valley surface"
                     channels=tex2Dgrad(_ARH,corrected,dx,dy).rgb;
                 }
                 half3 albedo=tex2Dgrad(_MainTex,corrected,dx,dy).rgb;
-                half3 n=UnpackNormal(tex2Dgrad(_BumpMap,corrected,dx,dy));
-                // Broad world-space changes survive atlas seams on separate lots.
+                // Keep ground blending unchanged. Fade the already mip-filtered
+                // fibre normal out before bypassing its fetch on distant facades.
+                half normalWeight=_GroundMix>.001 ? 1 : 1-smoothstep(74,115,dist);
+                half3 n=half3(0,0,1);
+                UNITY_BRANCH if(normalWeight>0)
+                    n=UnpackNormal(tex2Dgrad(_BumpMap,corrected,dx,dy));
+                half wave=IN.shelterTone.y;
                 float2 macro=(IN.worldPos.xz+IN.worldPos.y*float2(.57,-.328))*.0391;
-                half wave=tex2D(_ARH,macro+float2(.173,.627)).b;
-                half lift=1+(wave-.5)*_Variation;
+                float2 mdx=ddx(macro),mdy=ddy(macro);
                 UNITY_BRANCH
                 if(_GroundMix>.001)
                 {
+                    wave=tex2Dgrad(_ARH,macro+float2(.173,.627),mdx,mdy).b;
                     // A second, rotated sample breaks long lines of repeated soil.
                     float2x2 rot=float2x2(.8,-.6,.6,.8)*.413;
                     float2 rotated=mul(rot,corrected)+float2(.234,.579);
@@ -95,17 +110,23 @@ Shader "Hida/Valley surface"
                     albedo=lerp(albedo,large,mixWeight);
                     n=normalize(lerp(n,largeN,mixWeight));
                 }
+                half lift=1+(wave-.5)*_Variation;
                 half distant=smoothstep(10,87,dist);
-                half3 detail=normalize(half3(n.xy*_NormalStrength*lerp(1,.24,distant),max(.184,n.z)));
+                // Vertex alpha 244..250 is a lightly burnished floor. Straw
+                // remains 224, unmarked PBR surfaces remain 255.
+                half polish=step(.945,IN.color.a)*saturate((254-IN.color.a*255)*.1);
+                half strength=_NormalStrength*normalWeight*lerp(1,.24,distant)*(1-.24*polish);
+                half3 detail=normalize(half3(n.xy*strength,max(.184,n.z)));
                 // Derivative-based specular antialiasing for roofs and fibres.
                 half3 nx=ddx(detail),ny=ddy(detail);
                 half variance=min(.198,.24*(dot(nx,nx)+dot(ny,ny)));
-                half rough=clamp(sqrt(channels.g*channels.g+variance),.165,1);
+                half baseRough=max(.165h,channels.g-.058h*polish*(1-distant));
+                half rough=clamp(sqrt(baseRough*baseRough+variance),.165,1);
                 half straw=1-step(.945,IN.color.a);
                 o.Albedo=saturate(albedo*tint*lift*(1+.617*straw));
                 o.Normal=half3(detail.xy,detail.z*side);
                 o.Smoothness=(1-rough)*(1-distant*.31);
-                o.Occlusion=lerp(.142,1,channels.r);
+                o.Occlusion=lerp(.142+.103*polish,1,channels.r);
                 o.Metallic=_Metal;
             #elif defined(HIDA_SIGN)
                 // Mirror each price card within its own atlas cell on the back.
@@ -138,7 +159,7 @@ Shader "Hida/Valley surface"
                     +half3(.112,.047,.012)*glass*dusk*lerp(.112,1,occupancy);
             #endif
             // Diffuse accessibility is stored independently from albedo.
-            o.Occlusion *= 1.0h - saturate(IN.sheltered);
+            o.Occlusion *= 1.0h - saturate(IN.shelterTone.x);
         }
         ENDCG
     }

@@ -24,7 +24,7 @@ public static class HidaStopProbe {
   try{
    c.targetTexture=rt;c.Render();RenderTexture.active=rt;
    t.ReadPixels(new Rect(0,0,1280,720),0,0);t.Apply();
-   var outDir=Path.Combine(Mizunose.Root,"Shots","Play03");Directory.CreateDirectory(outDir);
+   var outDir=Path.Combine(Mizunose.Root,"Shots","Play04");Directory.CreateDirectory(outDir);
    File.WriteAllBytes(Path.Combine(outDir,"ClientSim_"+name+".png"),t.EncodeToPNG());
   }finally{c.targetTexture=null;RenderTexture.active=prevRT;RenderTexture.ReleaseTemporary(rt);
    UnityEngine.Object.Destroy(t);UnityEngine.Object.Destroy(c.gameObject);}

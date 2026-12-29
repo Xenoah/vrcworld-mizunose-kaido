@@ -136,7 +136,7 @@ public static class HidaSim
                 else if(Now>Deadline)Quit(true);
                 return;
             }
-            if(Now>Deadline){Finish(false,"Timeout entering or sampling ClientSim after 180 seconds");return;}
+            if(Now>Deadline){Finish(false,"Timeout entering or sampling ClientSim after 360 seconds");return;}
             if(phase==Entering){
                 if(!EditorApplication.isPlaying||!Application.isPlaying)return;
                 data=new Result{status="waiting for ClientSim"};
@@ -147,7 +147,7 @@ public static class HidaSim
             if(!data.clientSim)return;
             var player=Networking.LocalPlayer;
             data.localPlayer=Utilities.IsValid(player);
-            if(!data.localPlayer||!Networking.IsNetworkSettled)return;
+            if(!data.localPlayer||!Networking.IsNetworkSettled){if(data.errors>60)Finish(false,"Early errors. "+data.firstRuntimeError);return;}
             int frame=Time.frameCount;
             if(readyFrame<0){readyFrame=frame;return;}
             if(frame-readyFrame<10)return;

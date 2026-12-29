@@ -50,12 +50,16 @@ def district():
             for _ in range(parts):
                 material=label()
                 n=num()
-                if tier or not group.startswith(('Terrace_','Woods_','Distant_Hida_ridges')):
+                if tier or not group.startswith(('Terrace_','Woods_','Distant_Hida_ridges','Distant_Hida_slopes')):
                     src.seek(n*80,1)
                     continue
                 for face in iter_unpack('<20f',src.read(n*80)):
                     a,b,c,d=[face[k:k+3] for k in (0,5,10,15)]
-                    if group.startswith('Distant'):
+                    if group=='Distant_Hida_slopes':
+                        # Oblique shoreline views can intersect a spur before
+                        # the original crest. Leave bathymetry and trees intact.
+                        high.update((a,b,c,d))
+                    elif group.startswith('Distant'):
                         rings.append((c,d))
                     elif group.startswith('Terrace'):
                         high.update((a,b,c,d))

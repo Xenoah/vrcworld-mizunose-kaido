@@ -127,6 +127,49 @@ public static class Mizunose {
   else group.SetLODs(new[]{close});
   group.localReferencePoint=bounds.center;group.size=size;
  }
+ // Building UVs are adjusted only while assembling the Unity mesh. Positions,
+ // topology, collider anchors and the source binary remain unchanged.
+ // Returns true only if this face must also move to the shared wood batch.
+ static bool TimberFace(Vector3[] p,Vector2[] t,bool room,int tier,string key,ref Color32 tint){
+  Vector3 a=p[1]-p[0],b=p[3]-p[0];
+  float u=a.magnitude,v=b.magnitude;
+  if(Mathf.Min(u,v)<.001f||Mathf.Max(u,v)<.24f||
+     Mathf.Abs(Vector3.Dot(a,b))>.003f*u*v||
+     (p[2]-p[1]-b).sqrMagnitude>1e-6f)return false;
+  // Only upper faces of the 208 mm strips and their single L1 proxy.
+  // Geo.face stores local x,z divided by two (2 m per tile).
+  bool plank=false;
+  if(room&&Mathf.Abs(a.y)<.0005f&&Mathf.Abs(b.y)<.0005f&&Vector3.Cross(a,b).y>0){
+   float width=2*Mathf.Abs(t[2].x-t[0].x),length=2*Mathf.Abs(t[2].y-t[0].y);
+   plank=(tier==0&&Mathf.Abs(width-.208f)<.0005f&&length>2.33f&&length<4.75f)
+      ||(tier==1&&Mathf.Abs(width-8.389f)<.0005f&&Mathf.Abs(length-11.32f)<.0005f);
+  }
+  if(!plank&&(key=="board"||Mathf.Max(u,v)<1.3f*Mathf.Min(u,v)))return false;
+  // Hash the centre in centimetres, independent of batch order and camera.
+  Vector3 mid=(p[0]+p[2])*.5f;
+  uint h;
+  unchecked{
+   h=(uint)Mathf.RoundToInt(mid.x*100)*73856093u^(uint)Mathf.RoundToInt(mid.z*100)*19349663u
+    ^(uint)Mathf.RoundToInt(mid.y*100)*83492791u;
+   h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
+  }
+  if(plank){
+   // Keep the earlier average linear lightness while avoiding black wall
+   // boards in the floor. Alpha 244..250 marks traffic polish, not opacity.
+   float x=Mathf.Abs(t[0].x+t[2].x);
+   float traffic=tier==1 ? .27f : Mathf.SmoothStep(1,0,Mathf.InverseLerp(.3f,1.85f,x));
+   int l=Mathf.RoundToInt(219+21*traffic)+(int)((h>>16)%11u)-5;
+   tint=new Color32((byte)(l+3),(byte)l,(byte)(l-3),(byte)Mathf.RoundToInt(250-6*traffic));
+  }
+  // Wood fibres run along U. Keep the cross-grain scale at 2 m and
+  // stagger knots between neighbours. RecalculateTangents follows in Meshes.
+  float along=.48f+.04f*(h>>24)/255f;
+  Vector2 start=new Vector2((h&255u)/256f,((h>>8)&255u)/256f);
+  Vector2 du=u>=v?new Vector2(u*along,0):new Vector2(0,u*.5f);
+  Vector2 dv=u>=v?new Vector2(0,v*.5f):new Vector2(v*along,0);
+  t[0]=start;t[1]=start+du;t[2]=start+du+dv;t[3]=start+dv;
+  return plank&&key=="board";
+ }
  static void Meshes(Transform root,Plan plan){
   // The binary source reuses amber for luminaires, crates and bottles.
   // Test against the authored fixture anchors, before the light-rig offset.
@@ -154,12 +197,19 @@ public static class Mizunose {
      string key=Str(r);int faces=r.ReadInt32();
      Material mat=Mat(key);Color32 color=key=="asphalt"||water.ContainsKey(key)?new Color32(255,255,255,255):HidaPalette.VertexTint(key);
      if(!groups.TryGetValue(mat,out var indices))groups[mat]=indices=new List<int>();
+     bool joinery=(region=="Interior"||region=="Town"||region=="Edo")&&
+       (key=="wood"||key=="dark"||key=="cedar"||(key=="board"&&region=="Interior"));
      for(int i=0;i<faces;i++){
       for(int j=0;j<4;j++){
        p[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());t[j]=new Vector2(r.ReadSingle(),r.ReadSingle());
       }
       int n=p[2]==p[3]?3:4,first=pos.Count;
       Color32 faceColor=color;
+      var faceIndices=indices;
+      if(joinery&&n==4&&TimberFace(p,t,region=="Interior",tier,key,ref faceColor)){
+       Material floorMat=Mat("wood");
+       if(!groups.TryGetValue(floorMat,out faceIndices))groups[floorMat]=faceIndices=new List<int>();
+      }
       if(key=="amber"){
        bool luminous=false;
        if(region=="Interior"){
@@ -171,8 +221,8 @@ public static class Mizunose {
       }
       if(farGeometry!=null)farGeometry.Face(key,mat,faceColor,p,t,n);
       for(int j=0;j<n;j++){pos.Add(p[j]);uv.Add(t[j]);colors.Add(faceColor);}
-      indices.Add(first);indices.Add(first+1);indices.Add(first+2);
-      if(n==4){indices.Add(first);indices.Add(first+2);indices.Add(first+3);}
+      faceIndices.Add(first);faceIndices.Add(first+1);faceIndices.Add(first+2);
+      if(n==4){faceIndices.Add(first);faceIndices.Add(first+2);faceIndices.Add(first+3);}
       tris+=n-2;
      }
     }
@@ -190,6 +240,8 @@ public static class Mizunose {
     var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterials=materials.ToArray();
     renderer.receiveShadows=true;renderer.lightProbeUsage=LightProbeUsage.Off;
     if(region=="Watercourse"||region=="Distant"||region=="Race")renderer.shadowCastingMode=ShadowCastingMode.Off;
+    if(label=="Distant_Hida_slopes"||label=="Distant_Hida_ridges")
+     renderer.sharedMaterial=HidaSkyRig.Horizon();
     if(hasLods)tiers[label].Add(renderer);
     if(range>0){
      var reduced=farGeometry==null?null:farGeometry.Emit(g.transform,label+"_Far",ref count,ref tris);
@@ -285,6 +337,7 @@ public static class Mizunose {
  }
  static void Life(Transform parent,Plan plan){
   HidaWalkers.Place(parent,plan.Path("modern"),plan.Path("edo"));HidaHorse.Place(parent,plan.Path("edo"));
+  HidaWalkers.PlaceShops(parent,plan);HidaWalkers.PlaceVendors(parent,plan);
   var traffic=Node("Local service",parent).AddUdonSharpComponent<HidaDrive>();
   traffic.road=plan.Path("highway");traffic.vehicles=new Transform[3];traffic.tires=new Transform[12];
   traffic.people=parent.GetComponentsInChildren<Animator>().Where(x=>x.name.StartsWith("Market_")).Select(x=>x.transform.Find("Road")).Where(x=>x).ToArray();

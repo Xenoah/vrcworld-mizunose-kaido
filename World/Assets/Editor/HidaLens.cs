@@ -22,7 +22,7 @@ public static class HidaLens {
   var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
   var before=RenderTexture.active;
   c.targetTexture=rt;
-  string path=Path.Combine(Mizunose.Root,"Shots","Close03");
+  string path=Path.Combine(Mizunose.Root,"Shots","Close04");
   Directory.CreateDirectory(path);
   var report=new StringBuilder("name,eyeX,eyeY,eyeZ,targetX,targetY,targetZ,fov,night\n");
   var sw=Object.FindObjectOfType<HidaLight>();
@@ -31,7 +31,7 @@ public static class HidaLens {
    c.transform.position=p;c.transform.LookAt(t);c.fieldOfView=fov;
    c.Render();c.Render();RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
    RenderTexture.active=before;
-   File.WriteAllBytes(Path.Combine(path,"Close03_"+name+".png"),image.EncodeToPNG());
+   File.WriteAllBytes(Path.Combine(path,"Close04_"+name+".png"),image.EncodeToPNG());
    report.AppendLine(FormattableString.Invariant($"{name},{F(p)},{F(t)},{fov},{night}"));
   }
   try{
@@ -56,6 +56,19 @@ public static class HidaLens {
     var t=GameObject.Find(n).transform;bool bus=n=="LakesideBus";
     Shot(n,t.position+U*1.6f+t.forward*(bus?6.6f:5.2f)-t.right*3.4f,t.position+t.forward*1.04f+U*(bus?1.48f:1),45);
    }
+   foreach(string label in new[]{"Hida Shopkeepers","Hida Morning Sellers"}){
+    var merchants=GameObject.Find(label);
+    if(!merchants)throw new Exception("No shopkeepers for "+label);
+    bool open=label=="Hida Morning Sellers";
+    foreach(Transform person in merchants.transform){
+      var p=person.position;var f=Horizontal(person.forward);var side=Vector3.Cross(U,f);
+      Shot(person.name,p+U*1.52f+f*(open?2.86f:2.04f)+side*(open?.52f:.39f),p+U*(open?1.03f:1.24f),open?44:49);
+    }
+   }
+   var st=plan.Path("modern").OrderBy(a=>Mathf.Abs(a.z+56)).First();
+   Shot("LanternStreet",st+U*1.58f,st+new Vector3(2.3f,5.2f,9.35f),69,true);
+   Shot("CanalEdge",st+U*.56f+Vector3.right*3.12f,st+new Vector3(3.95f,.17f,2.18f),61,false);
+   Shot("CanalMoon",st+U*1.5f+Vector3.right*2.81f,st+new Vector3(3.68f,1.04f,4.07f),60,true);
    Shot("Thatch",new Vector3(-.52f,14.19f,164.30f),new Vector3(5.1f,16.09f,166.07f),45);
    Shot("Gable",new Vector3(-4.92f,14.22f,169.54f),new Vector3(4.62f,17.88f,171.6f),69);
    Shot("ReedEnd",new Vector3(144.46f,15.44f,-10.64f),new Vector3(150.32f,17.06f,-8.61f),40);
@@ -72,7 +85,7 @@ public static class HidaLens {
    if(sw&&sw.festival.activeSelf)sw.Interact();
    RenderTexture.active=before;c.targetTexture=null;RenderTexture.ReleaseTemporary(rt);
    Object.DestroyImmediate(image);Object.DestroyImmediate(g);
-   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close03.csv"),report.ToString());
+   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close04.csv"),report.ToString());
   }
  }
 }

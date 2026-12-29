@@ -590,7 +590,7 @@ def _thatched(g, seed, w,d, gassho):
                         uv=((a0,.739-.159*i),(a0,.898-.159*i),
                             (a1,.898-.159*i),(a1,.739-.159*i))
                         g.face(m,pos,uv)
-                    if near and (j+s)%3==1:
+                    if near and (j+s)%3==1 and min(left[2][2],right[2][2])>d*.26:
                         # Individual loose wisps extend below the main cut.
                         x,y,z=left[2]
                         dx,dz=(x/A)*.13,((z-c)/C)*.13

@@ -309,8 +309,10 @@ def dress(g,i,w,d,kind):
         raise ValueError('ThatchV2 needs the host roof before Geo.finish()')
     if not g.lod:
         r=Random(str(i)+'_frayed_edge')
-        for q,n,verge in skin.cuts:
-            _cut(g,r,q,n,verge)
+        import ReedV4
+        for index,(q,n,verge) in enumerate(skin.cuts):
+            if not ReedV4.edge(g,i,index,d,q,n,verge,steep):
+                _cut(g,r,q,n,verge)
         _ridge(g,skin,i,steep)
     for sign in (-1,1):
         _face(g,skin,i,steep,sign,False,w,d)

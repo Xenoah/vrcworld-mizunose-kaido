@@ -1,10 +1,10 @@
 {
-  "source": "56dcf5ce29502fe09cf2ade0bac1a4a453d4eb62",
-  "release": "v0.3.0",
+  "source": "83ca4eec475368e70e39e0c45f61219d8ba45a94",
+  "release": "v0.4.0",
   "archive": {
-    "Mizunose-Unity-v0.3.0.zip": {
-      "bytes": 292032829,
-      "sha256": "9b2abadc4268419e3d0d4b5894b83fa3b4326e5a05deb1d2f8fa424a73c6e5b4"
+    "Mizunose-Unity-v0.4.0.zip": {
+      "bytes": 305287645,
+      "sha256": "8db15ef88697ebdadb7a9c4512155ebedb42a075c25959258e215172fd1e80ec"
     }
   },
   "blenderSource": null

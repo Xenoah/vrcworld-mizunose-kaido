@@ -1,5 +1,6 @@
 from geo import *
 from lookout import carve,exclude_tree
+import WaterwayV4
 S=Scene();R=random.Random(9453)
 def t(a,b,x):
  f=min(1,max(0,(x-a)/(b-a)));return f*f*(3-2*f)
@@ -70,13 +71,8 @@ def land():
   a=b
   if (z+504)%100==0:
    for g in G:g.finish()
- g=group('Distant_Hida_ridges')
- for j in range(3):
-  def pt(i,h):
-   theta=2*pi*i/1000;r=790+j*340+88*sin(7*theta+1.7*j)
-   return (cos(theta)*r,h*(248+88*j+54*sin(5*theta+j*3)+27*cos(11*theta+4*j)+14*sin(23*theta+5*j)+6*sin(57*theta+2*j)+3*sin(119*theta+3*j)+1.8*sin(227*theta+j))-58,sin(theta)*r)
-  for i in range(1000):g.quad('hill',pt(i,0),pt(i+1,0),pt(i+1,1),pt(i,1))
- g.finish()
+ from HorizonV4 import build as build_horizon
+ build_horizon(group,samples,landY)
  g=group('Watercourse')
  ribbon(g,'flow',lambda z:((river(z)-13.4,level(z),z),(river(z)+13.4,level(z),z)),-234,500)
  for i in range(144):
@@ -100,6 +96,7 @@ def land():
     if (not old and z%12 in (0,1,10,11)) or (old and (z%16 in (11,12,13) or min(abs(z+16),abs(z-84))<4)):
      g.frame(fn(z+.5)+side+.4,Y(z+.5),z+.5)
      g.box('wood' if old else 'rock',0,-.012,0,1.16,.081,.99);g.hit(0,-.012,0,1.16,.081,1.0);g.frame(0,0,0)
+   WaterwayV4.dress(g,old,fn,Y,side,b,e)
    sound('rill',(fn(b+15)+side,Y(b+15),b+15),.37,23)
    g.finish()
  # Low speed reversing areas, chamfered approaches and a slab over the race.

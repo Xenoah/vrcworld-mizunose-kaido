@@ -20,7 +20,12 @@ public static class HidaSkyRig
     static T Save<T>(T obj,string file) where T: UnityEngine.Object {
         T asset=AssetDatabase.LoadAssetAtPath<T>(Folder+file);
         if(!asset){AssetDatabase.CreateAsset(obj,Folder+file);return obj;}
-        EditorUtility.CopySerialized(obj,asset);
+        if(obj is Mesh input && asset is Mesh dst){
+            dst.Clear(false);dst.name=input.name;dst.indexFormat=input.indexFormat;
+            dst.vertices=input.vertices;dst.uv=input.uv;
+            if(input.uv2.Length==input.vertexCount)dst.uv2=input.uv2;
+            dst.triangles=input.triangles;dst.bounds=input.bounds;
+        } else EditorUtility.CopySerialized(obj,asset);
         EditorUtility.SetDirty(asset);
         UnityEngine.Object.DestroyImmediate(obj);return asset;
     }
@@ -137,6 +142,10 @@ public static class HidaSkyRig
         map.Apply(false,false);
         return Save(map,"LakeHorizons.asset");
     }
+    public static Material Horizon(){
+        Prepare();
+        return Build("Horizon","HidaHorizon",0);
+    }
     public static Material Water(string key){
         Prepare();
         bool lake=key=="lake",stream=key=="brook";
@@ -234,7 +243,7 @@ public static class HidaSkyRig
         public Mesh Make(){
             Mesh m=new Mesh{name="Floating paper lanterns"};
             m.SetVertices(vertex);m.SetUVs(0,uv);m.SetUVs(1,style);m.SetTriangles(tris,0);
-            Bounds b=m.bounds;b.Expand(P(2,8,2));m.bounds=b;
+            Bounds b=m.bounds;b.Expand(P(27,68,21));m.bounds=b;
             return Save(m,"Lanterns.asset");
         }
     }
@@ -248,15 +257,15 @@ public static class HidaSkyRig
         int first=FloorToInt(road[0].z/12);
         int last=CeilToInt(road[road.Length-1].z/12);
         int k=1;
-        for(int block=first;block<=last;block++)for(int i=0;i<2;i++){
-            float z=12*block+(i==0?4.7f:7.8f);
-            if(z<road[0].z||z>road[road.Length-1].z||Abs(z-36)<5)continue;
+        for(int block=first;block<=last;block++)for(int i=0;i<3;i++){
+            float z=12*block+3.4f+2.55f*i+.28f*(float)rng.NextDouble();
+            if(z<Max(-151f,road[0].z)||z>Min(266f,road[road.Length-1].z)||Abs(z-36)<5)continue;
             while(k<road.Length-1&&road[k].z<z)k++;
             float u=InverseLerp(road[k-1].z,road[k].z,z);
             float x=Lerp(road[k-1].x,road[k].x,u)+3.626f;
             // Matches valley.py grade and the physical brook mesh height.
             float y=8.8f+.024f*z+.42f*Sin(z/37f)+.072f-.163f;
-            lights.Add(P(x,y,z)-center,(float)rng.NextDouble());
+            lights.Add(P(x,y,z)-center,Repeat(.3248f*i+.198f*block+.1f*(float)rng.NextDouble(),1f));
         }
         if(lights.Count==0)return;
         var m=Build("CanalLights","HidaLights",1);

@@ -39,13 +39,23 @@ Shader "Hida/Canal lights"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float phase=v.style.x;
                 float kind=v.style.y;
-                float t=frac(phase+_Time.y*.0237);
-                float fade=smoothstep(0,.081,t)*(1-smoothstep(.752,1,t));
+                // Drift into the centre of the road before clearing the roofs.
+                // One shared phase for paper, flame, frame and water footprint.
+                float seed=frac(phase*187.367);
+                float t=frac(phase+_Time.y*(.018+seed*.0031));
+                float fade=smoothstep(0,.049,t)*(1-smoothstep(.818,1,t));
                 float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
-                float lift=t*t*2.47+.038*sin(phase*19.42+_Time.y*1.1);
-                p.x+=.068*sin(phase*35+_Time.y*.61);
-                p.z+=.194*sin(phase*17+_Time.y*.35);
-                if(kind<2.5)p.y+=lift;
+                float lift=(18.8+10.9*seed)*t*t*t+1.11*t+.032*sin(phase*19.42+_Time.y*1.1);
+                float rising=smoothstep(.53,3.5,lift);
+                float wind=smoothstep(6,23,lift);
+                p.x+=.059*sin(phase*35+_Time.y*.61);
+                p.z+=.155*sin(phase*17+_Time.y*.35);
+                if(kind<2.5){
+                    p.y+=lift;
+                    p.x+=rising*(-2.31+.42*sin(phase*31+_Time.y*.52));
+                    p.x+=wind*(-1.47+5.8*sin(phase*269+_Time.y*.084));
+                    p.z+=wind*(1.87+3.29*sin(phase*123+_Time.y*.095));
+                }
                 if(kind>1.5&&kind<2.5) {
                     float3 cameraRight=UNITY_MATRIX_V[0].xyz;
                     float3 cameraUp=UNITY_MATRIX_V[1].xyz;
@@ -53,10 +63,10 @@ Shader "Hida/Canal lights"
                     // Keep the halo from covering an entire eye at that range.
                     float eyeDistance=distance(p,_WorldSpaceCameraPos.xyz);
                     fade*=smoothstep(.09,.69,eyeDistance);
-                    p+=(cameraRight*v.uv.x+cameraUp*v.uv.y)*(.51*smoothstep(.06,1.16,eyeDistance));
+                    p+=(cameraRight*v.uv.x+cameraUp*v.uv.y)*((.51+.23*rising)*smoothstep(.06,1.16,eyeDistance));
                 }
-                if(kind>2.5)fade*=saturate(1-lift*.53);
-                float distanceFactor=1-smoothstep(24,91,distance(p,_WorldSpaceCameraPos.xyz));
+                if(kind>2.5)fade*=exp2(-2.57*max(lift,0));
+                float distanceFactor=1-smoothstep(40,139,distance(p,_WorldSpaceCameraPos.xyz));
                 o.style=float4(phase,kind,fade*distanceFactor,.921+.071*sin(phase*19+_Time.y*6.394));
                 o.pos=UnityWorldToClipPos(p);o.uv=v.uv;
                 return o;
