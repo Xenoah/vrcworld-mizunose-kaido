@@ -25,6 +25,46 @@ public class HidaDrive : UdonSharpBehaviour {
   float lateral=Mathf.Abs(diff.x*f.z-diff.z*f.x);
   return forward>-.45f && forward<margin && lateral<1.43f;
  }
+ // The highway path is 9 mm above the asphalt crown. Sample the same
+ // transverse profile as valley.land instead of assuming a flat road.
+ private float SurfaceY(Vector3 point){
+  Vector3 axis=At(point.z);
+  float run=Mathf.Min(Mathf.Abs(point.x-axis.x),3.23f);
+  return axis.y-.009f-run*(.049f/3.23f);
+ }
+ private void SeatCar(int j,Vector3 p,Vector3 f,float radius){
+  // Half track and half wheelbase from the HidaMotors.Create wheel roots.
+  float halfTrack=j==2?1.035f-.515f*.215f:j==0?.74f-.515f*.153f:.88f-.515f*.194f;
+  float axle=j==2?1.914f:j==0?.967f:1.347f;
+  Vector3 fromNose=new Vector3(f.x,0,f.z).normalized;
+  Vector3 across=Vector3.Cross(Vector3.up,fromNose);
+  Vector3 span=across*halfTrack;
+  Vector3 length=fromNose*axle;
+  float fl=SurfaceY(p+length-span);
+  float fr=SurfaceY(p+length+span);
+  float rl=SurfaceY(p-length-span);
+  float rr=SurfaceY(p-length+span);
+  // Fit pitch and roll to the contact rectangle. Tire faceting can lift a
+  // tread by radius*(1-cos(pi/20)); allow that much rubber compression.
+  float compression=radius*.01232f+.0012f;
+  p.y=(fl+fr+rl+rr)*.25f-compression;
+  Vector3 nose=(fromNose+Vector3.up*((fl+fr-rl-rr)*.25f/axle)).normalized;
+  Vector3 slope=across+Vector3.up*((fr+rr-fl-rl)*.25f/halfTrack);
+  Vector3 normal=Vector3.Cross(nose,slope).normalized;
+  Vector3 right=Vector3.Cross(normal,nose).normalized;
+  vehicles[j].SetPositionAndRotation(p,Quaternion.LookRotation(nose,normal));
+  // At a crown crossing the four contact points need not be coplanar.
+  // Change only suspension travel. Roll remains a wheel-local rotation.
+  for(int k=0;k<4;k++){
+   Transform wheel=tires[j*4+k];
+   if(wheel==null)continue;
+   Vector3 local=wheel.localPosition;
+   Vector3 bottom=p+right*local.x+nose*local.z;
+   float target=k==0?fl:k==1?fr:k==2?rl:rr;
+   local.y=radius+(target-compression-bottom.y)/normal.y;
+   wheel.localPosition=local;
+  }
+ }
  private void Update(){
   float dt=Mathf.Min(.08f,Time.deltaTime);
   if(Time.time>refresh){VRCPlayerApi.GetPlayers(nearby);refresh=Time.time+.8f;}
@@ -83,9 +123,9 @@ public class HidaDrive : UdonSharpBehaviour {
     z[j]+=sign*travel*Mathf.Abs(f.z);
     if(z[j]>277||z[j]<-162){bend[j]=.0001f;z[j]=Mathf.Clamp(z[j],-162f,277f);}
    }
-   vehicles[j].SetPositionAndRotation(p,Quaternion.LookRotation(f,Vector3.up));
    // Metres at the contact patch, for the actual three wheel radii.
    float radius=j==2 ? .392f : j==0 ? .273f : .312f;
+   SeatCar(j,p,f,radius);
    float roll=travel*Mathf.Rad2Deg/radius;
    for(int k=0;k<4;k++){
     Transform wheel=tires[4*j+k];

@@ -61,7 +61,7 @@ public static class HidaPalette
         "soba","craft","cafe","ryokan","soba2","craft2","cafe2","ryokan2",
         "directions","price","shop","inn","market","switch","banner","guide"
     };
-    static readonly HashSet<string> Foliage=new HashSet<string>{"cedarTree","oakTree","reed"};
+    static readonly HashSet<string> Foliage=new HashSet<string>{"cedarTree","oakTree","reed","leafTree"};
     static string Source(string key){
         switch(key){
             case "cedar":case "dark":return "wood";
@@ -125,7 +125,8 @@ public static class HidaPalette
         }else if(leaf){
             // Match HidaSetup's mip coverage reference for every plant.
             m.SetFloat("_Cutoff",.42f);
-            m.SetFloat("_Wind",source=="reed"? .037f:source=="oakTree"? .106f:.062f);
+            m.SetFloat("_LeafCells",source=="leafTree"?4f:1f);
+            m.SetFloat("_Wind",source=="leafTree"? .039f:source=="reed"? .037f:source=="oakTree"? .106f:.062f);
             m.SetFloat("_Scatter",source=="reed"? .181f:.248f);
         }else{
             m.SetFloat("_Cull",sign?0:2);

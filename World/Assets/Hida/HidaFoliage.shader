@@ -4,6 +4,7 @@ Shader "Hida/Valley foliage"
     {
         _MainTex ("Foliage cutout", 2D) = "white" {}
         _Cutoff ("Alpha threshold", Range(.15,.85)) = .426
+        [HideInInspector] _LeafCells ("Twig atlas cells per axis", Float) = 1
         _Wind ("Sway, metres", Range(0,.2)) = .048
         _Scatter ("Leaf transmission", Range(0,.65)) = .19
     }
@@ -21,6 +22,11 @@ Shader "Hida/Valley foliage"
 
         sampler2D _MainTex;
         half _Wind,_Scatter;
+        float _LeafCells;
+        float bladeHeight(float v) {
+            // Atlas V starts at the root of each twig, independent of its row.
+            return _LeafCells>1.5 ? saturate((frac(v*_LeafCells)-.045)*1.07) : saturate(v);
+        }
         struct Input
         {
             float2 uv_MainTex;
@@ -30,7 +36,7 @@ Shader "Hida/Valley foliage"
         void vert(inout appdata_full v)
         {
             float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
-            half h=saturate(v.texcoord.y);
+            half h=bladeHeight(v.texcoord.y);
             float phase=dot(p.xz,float2(.187,.129));
             float sway=sin(phase+_Time.y*1.137)+.324*sin(.61*phase+_Time.y*2.09);
             float3 wind=float3(1,.042,.381)*sway*_Wind*h*h;
@@ -49,7 +55,7 @@ Shader "Hida/Valley foliage"
             #ifndef UNITY_COLORSPACE_GAMMA
             tint=GammaToLinearSpace(tint);
             #endif
-            half top=saturate(IN.uv_MainTex.y);
+            half top=bladeHeight(IN.uv_MainTex.y);
             half variation=.949+.091*sin(dot(IN.worldPos.xz,float2(.313,.191)));
             half3 leaf=c.rgb*tint*variation*lerp(.738,1.076,top);
             o.Albedo=leaf;

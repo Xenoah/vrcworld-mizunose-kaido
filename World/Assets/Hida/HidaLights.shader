@@ -49,7 +49,11 @@ Shader "Hida/Canal lights"
                 if(kind>1.5&&kind<2.5) {
                     float3 cameraRight=UNITY_MATRIX_V[0].xyz;
                     float3 cameraUp=UNITY_MATRIX_V[1].xyz;
-                    p+=(cameraRight*v.uv.x+cameraUp*v.uv.y)*.58;
+                    // A viewer on a crossing can stand close to the flame.
+                    // Keep the halo from covering an entire eye at that range.
+                    float eyeDistance=distance(p,_WorldSpaceCameraPos.xyz);
+                    fade*=smoothstep(.09,.69,eyeDistance);
+                    p+=(cameraRight*v.uv.x+cameraUp*v.uv.y)*(.51*smoothstep(.06,1.16,eyeDistance));
                 }
                 if(kind>2.5)fade*=saturate(1-lift*.53);
                 float distanceFactor=1-smoothstep(24,91,distance(p,_WorldSpaceCameraPos.xyz));
@@ -67,9 +71,10 @@ Shader "Hida/Canal lights"
                 float pixel=fwidth(uv.y);
                 if(k<.5) {
                     half edge=pow(saturate(1-uv.y*uv.y),1.53);
-                    half rib=1-.122*lerp(pow(abs(cos(uv.y*14.12)),12),.226,
+                    half rib=1-.234*lerp(pow(abs(cos(uv.y*14.12)),12),.226,
                                         smoothstep(.055,.16,pixel));
-                    col=lerp(half3(.862,.174,.024),half3(2.611,1.077,.229),edge)*rib*pulse;
+                    half seam=smoothstep(.88,1,abs(uv.x))*(1-smoothstep(.085,.34,fwidth(uv.x)));
+                    col=lerp(half3(.413,.094,.018),half3(1.37,.692,.188),edge)*rib*pulse*(1-.33*seam);
                     a=.961;
                 } else if(k<1.5) {
                     col=half3(.091,.027,.009);a=.978;
@@ -78,7 +83,7 @@ Shader "Hida/Canal lights"
                     half glow=exp2(-radius*(k>2.5?3.3:6.58))*saturate(1-radius);
                     float ripple=sin(uv.y*49+_Time.y*4.77+i.style.x*9);
                     float glitter=k>2.5 ? .61+.38*ripple*(1-smoothstep(.022,.081,pixel)):1;
-                    col=half3(.626,.23,.033)*glow*glitter*pulse;
+                    col=half3(.417,.165,.038)*glow*glitter*pulse;
                     a=glow*.046;
                 }
                 if(k<1.5)col*=a;

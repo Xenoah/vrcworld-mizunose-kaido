@@ -110,16 +110,16 @@ def land():
     width=3.24+2.17*(t(-152,-156,z) if a<0 else t(267,271,z))
     x=road(z);y=grade(z)+.072
     x1,x2=sorted((x+sign*3.23,x+sign*width))
-    return ((x1,y+.046,z),(x2,y+.046,z))
+    # Match the existing asphalt edge at both turning aprons.
+    return ((x1,y,z),(x2,y,z))
    ribbon(g,'asphalt',strip,a,b,1)
   g.finish()
 def bridge():
  z=36;v=river(z);y=grade(z)+.154;start=road(z)+2
  g=group('Crossing',0,1)
  def deck(x):return max(grade(z)+.135+6*t(73,127,x),y+1.35*t(25,0,abs(x-v)))
- for x in range(int(start),146):
-  h=deck(x);k=deck(x+1)
-  g.quad('wood' if abs(x-v)<21 else 'earth',(x,h,z-2.4),(x,h,z+2.4),(x+1,k,z+2.4),(x+1,k,z-2.4))
+ from terrain_refine import bridge_join
+ bridge_join(g,deck,v,start,z,grade,road,edo)
  g.finish();g=group('BridgeCarpentry')
  for j in range(-20,21):
   x=v+j;h=deck(x)

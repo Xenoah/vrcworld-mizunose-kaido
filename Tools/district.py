@@ -1,5 +1,5 @@
 from valley import *
-import houses,market,interiors
+import houses,market,interiors,ThatchV2,StoreV2
 def town():
  def building(i,z,side,kind,w,d,old=False,extra=0):
   fn=edo if old else road
@@ -17,14 +17,14 @@ def town():
     g.box('stone',0,.013,-1.1,2.25,.10,2.23);g.hit(0,.013,-1.1,2.25,.10,2.23)
     for tier in range(2):
      obj=group('Interior_'+kind+str(i),tier,2).frame(x,y,z,yaw)
-     interiors.interior(obj,i,kind);obj.finish()
+     interiors.interior(obj,i,kind);StoreV2.dress(obj,i,kind);obj.finish()
     for a in (-2.55,2.55):
      for b in (2.4,5.95,9.45):lamp(g.p(a,2.35,b),4.6,1.16)
     cam('Store_'+kind+str(i),g.p(-.18,1.67,1.1),g.p(.93,1.28,6.8),73)
     route('entry_'+kind+str(i),[g.p(0,.124,-5.65+i*.25) for i in range(37)])
     sound('room',g.p(0,1,6),.19,6.3)
    else:
-    houses.house(g,i,w,d,kind);g.hit(0,2.23,d*.5,w,5.75,d)
+    houses.house(g,i,w,d,kind);ThatchV2.dress(g,i,w,d,kind);g.hit(0,2.23,d*.5,w,5.75,d)
    g.finish()
  stores={-84:'soba',-60:'craft',-36:'cafe',-12:'inn',12:'craft',60:'soba',84:'inn',108:'cafe'}
  for i,z in enumerate(range(-144,151,12)):

@@ -20,7 +20,7 @@ Shader "Hida/Valley surface"
         Cull [_Cull]
         CGPROGRAM
         #pragma target 3.5
-        #pragma surface surf Standard fullforwardshadows addshadow
+        #pragma surface surf Standard fullforwardshadows addshadow vertex:shadeVertex
         #pragma shader_feature_local _ HIDA_PBR HIDA_SIGN
         #include "UnityCG.cginc"
 
@@ -35,7 +35,13 @@ Shader "Hida/Valley surface"
             float3 viewDir;
             float4 color : COLOR;
             float facing : VFACE;
+            half sheltered;
         };
+        void shadeVertex(inout appdata_full v,out Input o)
+        {
+            UNITY_INITIALIZE_OUTPUT(Input,o);
+            o.sheltered=v.texcoord3.x;
+        }
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
             // Mesh COLOR is authored as sRGB bytes, independent of TextureImporter.
@@ -127,9 +133,12 @@ Shader "Hida/Valley surface"
                 // Trilight changes with the local switch, even when no probe
                 // was baked. Restrict the warm night response to lamp and glass.
                 half dusk=1-smoothstep(.06,.43,unity_AmbientSky.g);
-                o.Emission=tint*warm*lerp(1.55,2.38,dusk)
-                    +half3(.027,.012,.004)*glass*dusk;
+                half occupancy=smoothstep(-.48,.64,sin(dot(IN.worldPos.xz,float2(.157,.281))));
+                o.Emission=tint*warm*lerp(1.13,1.44,dusk)
+                    +half3(.112,.047,.012)*glass*dusk*lerp(.112,1,occupancy);
             #endif
+            // Diffuse accessibility is stored independently from albedo.
+            o.Occlusion *= 1.0h - saturate(IN.sheltered);
         }
         ENDCG
     }

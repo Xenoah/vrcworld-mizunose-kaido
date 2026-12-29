@@ -127,7 +127,11 @@ public static class Mizunose {
   else group.SetLODs(new[]{close});
   group.localReferencePoint=bounds.center;group.size=size;
  }
- static void Meshes(Transform root){
+ static void Meshes(Transform root,Plan plan){
+  // The binary source reuses amber for luminaires, crates and bottles.
+  // Test against the authored fixture anchors, before the light-rig offset.
+  // This is editor-only and keeps all three on the same solid draw material.
+  var fixtureAnchors=plan.lamps.Select(a=>V(a.p)).ToArray();
   var tiers=new Dictionary<string,List<Renderer>>();var containers=new Dictionary<string,Transform>();
   int count=0,tris=0,decorationGroups=0;
   using(var r=new BinaryReader(File.OpenRead(Path.Combine(Root,"Source/district.bin")))){
@@ -155,8 +159,18 @@ public static class Mizunose {
        p[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());t[j]=new Vector2(r.ReadSingle(),r.ReadSingle());
       }
       int n=p[2]==p[3]?3:4,first=pos.Count;
-      if(farGeometry!=null)farGeometry.Face(key,mat,color,p,t,n);
-      for(int j=0;j<n;j++){pos.Add(p[j]);uv.Add(t[j]);colors.Add(color);}
+      Color32 faceColor=color;
+      if(key=="amber"){
+       bool luminous=false;
+       if(region=="Interior"){
+        foreach(var anchor in fixtureAnchors){
+         if((anchor-p[0]).sqrMagnitude<.09f){luminous=true;break;}
+        }
+       }
+       if(!luminous)faceColor=new Color32(181,112,49,255);
+      }
+      if(farGeometry!=null)farGeometry.Face(key,mat,faceColor,p,t,n);
+      for(int j=0;j<n;j++){pos.Add(p[j]);uv.Add(t[j]);colors.Add(faceColor);}
       indices.Add(first);indices.Add(first+1);indices.Add(first+2);
       if(n==4){indices.Add(first);indices.Add(first+2);indices.Add(first+3);}
       tris+=n-2;
@@ -170,6 +184,7 @@ public static class Mizunose {
     int index=0;var materials=new List<Material>();
     foreach(var e in groups){mesh.SetTriangles(e.Value,index++,false);materials.Add(e.Key);}
     mesh.RecalculateBounds();mesh.RecalculateNormals();mesh.RecalculateTangents();
+    HidaOcclusion.Bake(name,mesh);
     if(fresh)AssetDatabase.CreateAsset(mesh,path);else EditorUtility.SetDirty(mesh);
     g.AddComponent<MeshFilter>().sharedMesh=mesh;
     var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterials=materials.ToArray();
@@ -208,11 +223,11 @@ public static class Mizunose {
  }
  static void Atmosphere(Transform root,Plan plan){
   RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;
-  RenderSettings.fogDensity=.00168f;RenderSettings.fogColor=new Color(.69f,.78f,.81f);
+  RenderSettings.fogDensity=.00091f;RenderSettings.fogColor=new Color(.632f,.716f,.776f);
   RenderSettings.ambientSkyColor=new Color(.73f,.8f,.92f);RenderSettings.ambientEquatorColor=new Color(.56f,.57f,.59f);
   RenderSettings.ambientGroundColor=new Color(.37f,.33f,.28f);
   LightRig(HidaSkyRig.Day,new Vector3(.47f,.62f,-.72f),new Color(1,.88f,.735f),1.48f);
-  LightRig(HidaSkyRig.Night,new Vector3(-.02526f,.48022f,-.87679f),new Color(.43f,.61f,1f),.29f);
+  LightRig(HidaSkyRig.Night,new Vector3(-.02526f,.48022f,-.87679f),new Color(.483f,.652f,1f),.328f);
   foreach(var lamp in plan.lamps){
    var l=Node("Wash",root,V(lamp.p)-Vector3.up*.29f).AddComponent<Light>();l.type=LightType.Point;l.range=lamp.radius;
    l.color=new Color(1,.69f,.39f);l.intensity=lamp.intensity*1.53f;l.renderMode=LightRenderMode.Auto;l.shadows=LightShadows.None;
@@ -255,7 +270,7 @@ public static class Mizunose {
   if(!AssetDatabase.IsValidFolder("Assets/Hida/Generated"))AssetDatabase.CreateFolder("Assets/Hida","Generated");
   var plan=Read();var path=plan.Path("modern");var ridge=plan.Path("ridge");
   var root=Node("水ノ瀬  |  MIZUNOSE  1000 m").transform;water.Clear();asphalt=null;
-  HidaSkyRig.Place(root,path,ridge.Last());Meshes(Node("Districts",root).transform);
+  HidaSkyRig.Place(root,path,ridge.Last());Meshes(Node("Districts",root).transform,plan);
   Collision(Node("Colliders",root).transform,plan);Atmosphere(Node("Ambience",root).transform,plan);
   Life(Node("Residents and traffic",root).transform,plan);
   var spawn=Node("Morning market arrival",root,path[15]+new Vector3(.6f,.14f,0)).transform;

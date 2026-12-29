@@ -47,7 +47,7 @@ Shader "Hida/Valley sky"
                 float ds=max(0,1-dot(d,sun)),dm=max(0,1-dot(d,moon));
                 float elev=max(d.y,0);
                 half air=exp2(-4.5*elev);
-                half3 horizon=lerp(half3(.775,.845,.863),half3(.032,.046,.072),_Night);
+                half3 horizon=lerp(half3(.775,.845,.863),half3(.023,.037,.067),_Night);
                 half3 zenith=lerp(half3(.079,.243,.471),half3(.0018,.004,.013),_Night);
                 half3 c=lerp(zenith,horizon,air);
                 c+=lerp(half3(.219,.173,.121)*exp2(-8*ds),half3(.035,.047,.079)*exp2(-18*dm),_Night);
@@ -55,16 +55,18 @@ Shader "Hida/Valley sky"
                 // drives reflection rays on the reservoir without a polar seam.
                 float2 skyUv=.5+.487*d.xz*rsqrt(1+elev);
                 half stars=tex2D(_Stars,skyUv).r;
+                // Keep the brightest pinpoints. Suppress enlarged dim wings.
+                stars*=lerp(.194,.873,smoothstep(.031,.645,stars));
                 half dust=tex2D(_Weather,skyUv*1.67+float2(.153,.413)).r;
                 float belt=dot(d,normalize(float3(.71,.19,-.68)));
                 half milky=exp2(-49*belt*belt)*saturate((dust-.27)*2.2);
                 half skyVisible=smoothstep(.009,.29,d.y);
-                c+=(half3(.007,.009,.019)*milky+stars*half3(1.77,1.92,2.23))*_Night*skyVisible;
+                c+=(half3(.007,.009,.019)*milky+stars*lerp(half3(1.61,1.48,1.29),half3(1.28,1.45,1.74),dust))*_Night*skyVisible;
                 float discS=1-smoothstep(.000019,.000036,ds);
                 float discM=1-smoothstep(.000029,.000054,dm);
                 half lunar=tex2D(_Weather,d.xz*6.7).a;
                 c+=(1-_Night)*half3(1,.848,.602)*(discS*8+exp2(-1180*ds)*.931+exp2(-80*ds)*.17);
-                c+=_Night*half3(.82,.877,1)*(discM*(.762+.512*lunar)+.148*exp2(-826*dm));
+                c+=_Night*half3(.82,.877,1)*(discM*(.713+.392*lunar)+.103*exp2(-826*dm));
                 // Two drifting frequency bands, with a short sample toward
                 // the principal light for silver lining and directional relief.
                 float2 uv=d.xz/(.117+elev)*.157;

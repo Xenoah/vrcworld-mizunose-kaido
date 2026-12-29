@@ -166,6 +166,7 @@ public static class HidaSim
             data.gameSeconds=Time.time-gameStart;
             data.wallSeconds=(float)(Now-sampleAt);
             if(data.frames<45 || data.gameSeconds<3.2f)return;
+            if(!HidaStopProbe.Tick(player))return;
             data.meanEditorFrameMs=1000f*data.wallSeconds/data.frames;
             data.trafficError=traffic.HasError;
             foreach(var sw in switches)if(RoundTrip(sw))data.switchesRoundTrip++;
@@ -177,6 +178,7 @@ public static class HidaSim
             if(!data.motion.Any(m=>m.actor.StartsWith("Kaido - packhorse")&&m.maxDisplacementM>.05f))fail.Add("horse movement");
             if(data.switchesRoundTrip!=3)fail.Add("night/day Udon round trips");
             if(data.errors>0)fail.Add("Play Mode errors");
+            if(HidaStopProbe.Result!=null)fail.Add(HidaStopProbe.Result);
             Finish(fail.Count==0,string.Join(", ",fail));
         } catch(Exception e){Finish(false,e.ToString());}
     }

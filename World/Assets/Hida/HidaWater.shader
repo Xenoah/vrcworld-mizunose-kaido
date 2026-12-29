@@ -72,6 +72,13 @@ Shader "Hida/Moving water"
                 half horizon=exp2(-4.2*max(ray.y,0));
                 half3 sky=lerp(half3(.135,.352,.562),half3(.773,.834,.858),horizon);
                 half3 night=lerp(half3(.003,.005,.015),half3(.036,.048,.074),horizon);
+                // Below the surrounding ridge the lake reflects a dark bank,
+                // not the open sky. Approximate the horizon at the pier with
+                // a soft angular mask. No additional camera or cubemap.
+                half ridge=.273-.053*ray.z+.024*ray.x+.019*(broad.r-.5);
+                half openSky=smoothstep(ridge-.115,ridge+.088,ray.y);
+                half visibility=lerp(1,openSky,_Lake*_Night);
+                night=lerp(half3(.004,.009,.017),night,visibility);
                 half3 mirror=night;
                 UNITY_BRANCH if(_Night<.999) {
                     half4 probeSample=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,ray,2.1);
@@ -85,7 +92,7 @@ Shader "Hida/Moving water"
                 float2 du=ddx(skyUv),dv=ddy(skyUv);
                 UNITY_BRANCH if(_Night*_Lake>.001) {
                     half pin=tex2Dgrad(_Stars,skyUv,du,dv).r;
-                    star=pin*smoothstep(.015,.21,ray.y)*_Night*_Lake;
+                    star=pin*smoothstep(.015,.21,ray.y)*_Night*_Lake*visibility;
                 }
                 float sun=max(0,1-dot(normalize(_SunDir.xyz),ray));
                 float moon=max(0,1-dot(normalize(_MoonDir.xyz),ray));
@@ -95,7 +102,7 @@ Shader "Hida/Moving water"
                 half3 body=deep*(.763+.531*broad.r);
                 body=lerp(body,half3(.002,.009,.015),_Night);
                 half foam=smoothstep(.661,.806,(a.r+b.a+broad.r)*.333)*_Turbulence;
-                half3 c=lerp(body,mirror,fresnel)+glitter+half3(.84,.922,1)*star*.615;
+                half3 c=lerp(body,mirror,fresnel)+glitter*visibility+half3(.84,.922,1)*star*.615;
                 c=lerp(c,lerp(half3(.722,.827,.868),half3(.051,.087,.104),_Night),foam);
                 #if defined(UNITY_COLORSPACE_GAMMA)
                 c=LinearToGammaSpace(c);

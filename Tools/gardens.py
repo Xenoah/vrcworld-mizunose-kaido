@@ -6,6 +6,7 @@ UV-driven wind response, rather than repeating a complete tree per bough.
 """
 from math import atan, cos, degrees, dist, pi, sin, tau
 from random import Random
+import garden_twigs
 from geo import Geo, add, mul, vec, unit, cross
 
 
@@ -28,48 +29,18 @@ def _limb(g, a, b, base, tip, n):
         p,q = r,s
 
 
-# Leaf islands at left and right of the source crown. UVs exclude the trunk.
-_ISLANDS = (
-    ((.18,.485), ((.006,.24),(.22,.247),(.256,.33),(.355,.39),
-                  (.379,.621),(.285,.698),(.091,.712),(.006,.649))),
-    ((.814,.58), ((.698,.333),(.873,.299),(.998,.366),(.998,.757),
-                  (.951,.859),(.772,.885),(.629,.774),(.608,.553)))
-)
-
-
-def _spray(g, pos, angle, width, height, tilt, seed, drape=False):
-    # Cup a leaf cluster around its terminal twig. Inclined surfaces keep
-    # crowns full from the terrace above as well as from directly underneath.
-    mid, ring = _ISLANDS[seed % 2]
+# Distant LODs retain their original atlas footprints, placements and cost.
+def _spray(g, pos, angle, width, height, tilt, seed):
+    x,y = ((.18,.485),(.814,.58))[seed % 2]
     u = (cos(angle),0,sin(angle))
     v = (-sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
-    normal = cross(v,u)
-    depth = (.09 if drape else .23)*width
     def point(uv):
-        x = (uv[0]-mid[0])*5.27
-        y = (uv[1]-mid[1])*(4.15 if seed%2 == 0 else 3.62)
-        return add(pos,add(mul(u,width*x),mul(v,height*y)))
-    if g.lod:
-        (x,y) = mid
-        sy = .22 if seed%2 == 0 else .255
-        uv = ((x-.171,y-sy),(x-.171,y+sy),(x+.171,y+sy),(x+.171,y-sy))
-        g.face('oakTree',tuple(map(point,uv)),uv)
-        return
-    c = add(pos,mul(normal,depth))
-    for j,b in enumerate(ring):
-        a = ring[j-1]
-        g.face('oakTree',(point(b),point(a),c,c),(b,a,mid,mid))
-
-
-def _tip(g, p, a, length, down, shade):
-    # Two-sided, narrow folded lanceolate leaves and bud tips on the rim.
-    d = (length*cos(a),down,length*sin(a))
-    q = add(p,d)
-    m = add(add(p,mul(d,.42)),(0,length*.13,0))
-    edge = mul((-sin(a),0,cos(a)), .148*dist(p,q))
-    r,s = add(m,edge),add(m,mul(edge,-1))
-    g.quad(shade,p,r,q,s)
-    g.quad(shade,p,s,q,r)
+        dx = (uv[0]-x)*5.27
+        dy = (uv[1]-y)*(4.15 if seed%2 == 0 else 3.62)
+        return add(pos,add(mul(u,width*dx),mul(v,height*dy)))
+    sy = .22 if seed%2 == 0 else .255
+    uv = ((x-.171,y-sy),(x-.171,y+sy),(x+.171,y+sy),(x+.171,y-sy))
+    g.face('oakTree',tuple(map(point,uv)),uv)
 
 
 def _tree(g, seed, kind, clear, crown, radius, lean, lateral=1.0):
@@ -125,30 +96,29 @@ def _tree(g, seed, kind, clear, crown, radius, lean, lateral=1.0):
                     _limb(g,elbow,p,stem*.183,.011,3)
             else:
                 p = end
-            if not g.lod or (g.lod==1 and j>=0) or (g.lod==2 and j==0):
-                # The lowest rim stays clear of the uphill side of steep lanes.
-                fac = (1,1.19,1.34 if i else 1.10)[g.lod]
-                _spray(g,p,heading+pi/2,width*fac,thick*fac,tilt,seed+i+j)
-                if not g.lod or (g.lod==1 and not j):
-                    _spray(g,p,heading-.13,width*.86,thick*1.17,1.31,seed+i-j+1)
             if not g.lod:
-                for k in (-1,1):
-                    tip = add(p,(-k*width*.83*sin(heading),.012,k*width*.83*cos(heading)))
-                    _tip(g,tip,heading+k*.8,.128,-.043,('leaves','green','leaves','cabbage')[(seed+i+j+k)%4])
+                garden_twigs.flush(g,p,heading,width,thick,seed*89+7*i+j,kind,_limb)
+            elif (g.lod==1 and j>=0) or (g.lod==2 and j==0):
+                # The lowest rim stays clear of the uphill side of steep lanes.
+                fac = 1.19 if g.lod==1 else (1.34 if i else 1.10)
+                _spray(g,p,heading+pi/2,width*fac,thick*fac,tilt,seed+i+j)
+                if g.lod==1 and not j:
+                    _spray(g,p,heading-.13,width*.86,thick*1.17,1.31,seed+i-j+1)
         if willow:
             # Weeping terminal sprays descend from the outer branches.
             for k in (-1,0,1):
                 drop = r.uniform(.88,1.98)
                 w = r.uniform(.118,.221)
                 strand = add(end,(cos(a)*.27-k*.31*sin(a),-drop*.39,sin(a)*.27+k*.31*cos(a)))
-                if g.lod < 2 or k==0:
-                    _spray(g,strand,a+1.51+k*.47,w*(1.4 if g.lod else 1),drop*.58,1.73,seed+i+k,True)
                 if not g.lod:
-                    _limb(g,end,add(strand,(0,.09,0)),.019,.005,3)
-                    for j in range(3):
-                        leaf = add(strand,(0,-drop*(.26+j*.134),0))
-                        _tip(g,leaf,a+j*2.41,.082,-.233,'green' if j else 'leaves')
-    for j in range(3 if not g.lod else 2):
+                    garden_twigs.pendant(g,end,a,k,w,drop,seed*61+7*i+k,_limb)
+                elif g.lod < 2 or k==0:
+                    _spray(g,strand,a+1.51+k*.47,w*1.4,drop*.58,1.73,seed+i+k)
+    if not g.lod:
+        garden_twigs.flush(g,top,phase,radius*.582,crown*(.155 if pine else .253),
+                           seed*103,kind,_limb,apical=True)
+        return
+    for j in range(2):
         _spray(g,top,phase+1.93*j,radius*.57,crown*(.145 if pine else .243),.27+j*.59,seed+j)
 
 
@@ -164,13 +134,10 @@ def _shrub(g, seed, radius):
         p = (d*cos(a),y,d*sin(a))
         if not g.lod:
             _limb(g,(0,-.145,0),p,.031,.009,3)
-        for i in range(2):
-            _spray(g,p,a+i*1.69,radius*.678,radius*.616,.689+i*.713,seed+j+i)
-    if not g.lod:
-        for j in range(9):
-            a = j*2.4+seed
-            p = (.79*radius*cos(a),.8*radius,.79*radius*sin(a))
-            _tip(g,p,a,.135,r.uniform(-.029,.151),('leaves','green','cabbage')[j%3])
+            garden_twigs.flush(g,p,a,radius*.744,radius*.621,seed*61+j,'satsuki',_limb)
+        else:
+            for i in range(2):
+                _spray(g,p,a+i*1.69,radius*.678,radius*.616,.689+i*.713,seed+j+i)
 
 
 def dress(S, road, grade, landY, river, edo):
