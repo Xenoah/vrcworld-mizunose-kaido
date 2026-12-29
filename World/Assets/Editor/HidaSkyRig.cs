@@ -115,11 +115,41 @@ public static class HidaSkyRig
         if(m.HasProperty("_MoonDir"))m.SetVector("_MoonDir",new Vector4(-.02526f,.48022f,-.87679f,0));
         EditorUtility.SetDirty(m);return m;
     }
+    static Texture2D LakeHorizons(){
+        const int width=512,height=29*21+384;
+        string path=System.IO.Path.Combine(Mizunose.Root,"Source","LakeHorizons.rgba");
+        if(!System.IO.File.Exists(path)){
+            Debug.LogWarning("Lake horizon bake missing. Using the Edition02 lake fallback.");
+            return null;
+        }
+        var bytes=System.IO.File.ReadAllBytes(path);
+        if(bytes.Length!=width*height*4)
+            throw new System.IO.InvalidDataException("Incorrect LakeHorizons.rgba dimensions.");
+        // Unity pixel order matches the bake: bottom scanline first, no mip
+        // filtering between unrelated directional rows. These are linear data.
+        var map=new Texture2D(width,height,TextureFormat.RGBA32,false,true);
+        map.name="Hida reservoir silhouettes";
+        map.wrapModeU=TextureWrapMode.Repeat;
+        map.wrapModeV=TextureWrapMode.Clamp;
+        map.filterMode=FilterMode.Bilinear;
+        map.anisoLevel=0;
+        map.LoadRawTextureData(bytes);
+        map.Apply(false,false);
+        return Save(map,"LakeHorizons.asset");
+    }
     public static Material Water(string key){
         Prepare();
         bool lake=key=="lake",stream=key=="brook";
         var m=Build(lake?"Lake":stream?"Canal":"River","HidaWater",0);
         m.SetFloat("_Lake",lake?1:0);
+        var horizons=lake?LakeHorizons():null;
+        if(horizons){
+            m.SetTexture("_LakeHorizons",horizons);
+            m.EnableKeyword("HIDA_LAKE_RIDGES");
+        }else{
+            m.DisableKeyword("HIDA_LAKE_RIDGES");
+            m.SetTexture("_LakeHorizons",null);
+        }
         m.SetFloat("_Flow",lake? .037f:stream? .48f:1.29f);
         m.SetFloat("_Wave",lake? .061f:stream? .147f:.133f);
         m.SetFloat("_Scale",lake? .072f:stream? .252f:.112f);

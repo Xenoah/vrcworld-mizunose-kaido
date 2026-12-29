@@ -20,10 +20,10 @@ public static class HidaSim
 {
     const string Key = "Mizunose.K16.HidaSim.";
     const int Entering=1, Sampling=2, Closing=3;
-    const int Timeout=180;
+    const int Timeout=360;
     static int Phase { get=>SessionState.GetInt(Key+"phase",0); set=>SessionState.SetInt(Key+"phase",value); }
     static double Now=>EditorApplication.timeSinceStartup;
-    static string Output=>Path.Combine(Mizunose.Root,"Reports","Unity-ClientSim.json");
+    static string Output=>Path.Combine(Mizunose.Root,"Reports",HidaFootage.Active?"Unity-live-film.json":"Unity-ClientSim.json");
     [Serializable] sealed class Result {
         public string scope="Batch ClientSim in Unity Play Mode. No headset, VRChat client, networking, upload or hardware input test.";
         public string sampling="Play mode with auxiliary 800x450 Edo view rendered every other frame. Render counters are maxima of last completed frame samples, -1 if unavailable. Culled rigs may not advance.";
@@ -155,7 +155,7 @@ public static class HidaSim
             if(frame==lastFrame)return;
             lastFrame=frame;
             data.frames=frame-firstFrame;data.observations++;
-            if(edoView && frame%2==0)edoView.Render();
+            if(edoView && frame%2==0 && (!HidaFootage.Active||frame%8==0))edoView.Render();
             data.playerEnd=player.GetPosition();
             data.grounded=player.IsPlayerGrounded();
             if(data.grounded)data.groundedObservations++;
@@ -165,6 +165,13 @@ public static class HidaSim
             Sample(passes,ref data.maxSetPass,ref data.setPassSamples);
             data.gameSeconds=Time.time-gameStart;
             data.wallSeconds=(float)(Now-sampleAt);
+            if(HidaFootage.Active){
+                if(HidaFootage.Record()){
+                    data.scope="ClientSim live capture, independent camera. Source of animation and illumination only. Refer to Unity-ClientSim.json for gameplay tests.";
+                    Finish(data.errors==0,data.errors>0?data.firstRuntimeError:"");
+                }
+                return;
+            }
             if(data.frames<45 || data.gameSeconds<3.2f)return;
             if(!HidaStopProbe.Tick(player))return;
             data.meanEditorFrameMs=1000f*data.wallSeconds/data.frames;

@@ -9,3 +9,4 @@
 | [v0.1.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.1.0) | `b9f8407feee1eb35df0011fbcbf7a3e6350b97e4` | 初回保存と同一のシーンに、ClientSim用の入力設定を反映。現代と江戸の両地区、朝市、橋と桟橋、夜の切替、歩行者、荷駄馬、車両を収録。 |
 | 中間記録 | `1753ddc86b1fbc23b1def2400d023961593d50d5` | 樹木や茅の繊維、店内の調度、環境遮蔽、空と道路の接地を調整。 |
 | [v0.2.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.2.0) | `012ac2455912991fc4363ea62d8dd223cb1e530b` | 第2版の改良を引き継ぎ、707個のメッシュを25個の専用ファイルに格納。対応するインポーターを同梱。 |
+| [v0.3.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.3.0) | `56dcf5ce29502fe09cf2ade0bac1a4a453d4eb62` | 人物リグの修正、水辺と湖の反射、店舗、路上の交通を更新。 |

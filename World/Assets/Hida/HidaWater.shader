@@ -12,6 +12,7 @@ Shader "Hida/Moving water"
         _Scale ("Ripple frequency", Float) = .127
         _Turbulence ("White water", Range(0,1)) = .12
         _Lake ("Lake", Range(0,1)) = 0
+        [NoScaleOffset] _LakeHorizons ("Baked ridge and shoreline field", 2D) = "black" {}
         _Opacity ("Base opacity", Range(0,1)) = .8
     }
     SubShader
@@ -26,6 +27,7 @@ Shader "Hida/Moving water"
             #pragma fragment frag
             #pragma target 3.0
             #pragma multi_compile_fog
+            #pragma shader_feature_local _ HIDA_LAKE_RIDGES
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             struct Input { float4 vertex:POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -36,6 +38,22 @@ Shader "Hida/Moving water"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
             sampler2D _Weather,_Stars;
+            #if defined(HIDA_LAKE_RIDGES)
+            sampler2D _LakeHorizons;
+            // Bake layout is defined by Tools/ReflectionsV3/bake.py.
+            // Wrap in azimuth (U), not in position. Bilinear sampling blends
+            // azimuth and X simultaneously. Two reads interpolate Z.
+            half4 LakeProfile(float2 lakeUV, float3 ray) {
+                float2 cell=lakeUV*float2(28,20);
+                float row=min(19.0,floor(cell.y));
+                float angle=atan2(ray.x+1e-7,-ray.z)*.15915494309;
+                float2 coord=float2(angle,(row*29+cell.x+.5)/993.0);
+                half4 lo=tex2Dlod(_LakeHorizons,float4(coord,0,0));
+                coord.y+=29.0/993.0;
+                half4 hi=tex2Dlod(_LakeHorizons,float4(coord,0,0));
+                return lerp(lo,hi,cell.y-row);
+            }
+            #endif
             float4 _SunDir,_MoonDir;
             float _Flow,_Wave,_Scale,_Turbulence,_Lake,_Opacity,_Night;
             Interp vert(Input v){
@@ -65,6 +83,26 @@ Shader "Hida/Moving water"
                 half2 tilt=half2(.796*gb.x+.605*gb.y,-.605*gb.x+.796*gb.y);
                 half2 gradient=(.5-a.gb)-tilt*.617+(.5-broad.gb)*.817;
                 float atten=lerp(1,.263,smoothstep(11,161,distanceToEye));
+                #if defined(HIDA_LAKE_RIDGES)
+                float2 lakeUV=saturate((p+float2(170,500))/float2(416,304));
+                float2 bankUV=(float2(.5,609.5)+lakeUV*float2(511,383))/float2(512,993);
+                half4 shore=tex2Dlod(_LakeHorizons,float4(bankUV,0,0));
+                float shoreMetres=shore.g*16.0;
+                half shallow=1-smoothstep(.02,.71,shore.r);
+                half shade=lerp(shore.b,shore.a,_Night);
+                // Two oblique wind ripples, damped in the lee of the shore.
+                // Reuse the existing wind field. No extra animated sampler.
+                float2 heading=float2(.821,-.571);
+                float sweep=dot(p,heading);
+                float across=dot(p,float2(.571,.821));
+                float phase=sweep*1.573+t*1.029+1.27*broad.r;
+                float ripple=across*3.073-sweep*.432+t*1.43;
+                half swell=sin(phase)*(1-smoothstep(.43,2.69,fwidth(phase)));
+                half ruffle=sin(ripple)*(1-smoothstep(.43,2.69,fwidth(ripple)));
+                gradient+=heading*.094*swell+float2(.571,.821)*.049*ruffle;
+                gradient*=lerp(.64,1.13,smoothstep(.142,.791,broad.r));
+                atten*=lerp(.42,1.0,smoothstep(.26,7.2,shoreMetres))*(1-.22*shade);
+                #endif
                 float3 n=normalize(float3(gradient.x*_Wave*atten,1,gradient.y*_Wave*atten));
                 float3 ray=reflect(-v,n);
                 float f=1-saturate(dot(n,v));
@@ -72,19 +110,39 @@ Shader "Hida/Moving water"
                 half horizon=exp2(-4.2*max(ray.y,0));
                 half3 sky=lerp(half3(.135,.352,.562),half3(.773,.834,.858),horizon);
                 half3 night=lerp(half3(.003,.005,.015),half3(.036,.048,.074),horizon);
-                // Below the surrounding ridge the lake reflects a dark bank,
-                // not the open sky. Approximate the horizon at the pier with
-                // a soft angular mask. No additional camera or cubemap.
+                #if defined(HIDA_LAKE_RIDGES)
+                // Sines of the outer ridge, nearer slopes, treetops and low
+                // branches. Keep the outline stable under head movement.
+                half4 bands=LakeProfile(lakeUV,ray);
+                half ridge=max(bands.r,bands.g);
+                half softness=clamp(.0058+.68*fwidth(ray.y)+.27*fwidth(ridge),.007,.047);
+                half visibility=smoothstep(ridge-softness,ridge+softness,ray.y);
+                #else
+                // Preserve the Edition02 result when the lake bake is absent.
                 half ridge=.273-.053*ray.z+.024*ray.x+.019*(broad.r-.5);
                 half openSky=smoothstep(ridge-.115,ridge+.088,ray.y);
                 half visibility=lerp(1,openSky,_Lake*_Night);
                 night=lerp(half3(.004,.009,.017),night,visibility);
+                #endif
                 half3 mirror=night;
                 UNITY_BRANCH if(_Night<.999) {
                     half4 probeSample=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,ray,2.1);
                     half3 probe=DecodeHDR(probeSample,unity_SpecCube0_HDR);
                     mirror=lerp(lerp(sky,probe,.61),night,_Night);
                 }
+                #if defined(HIDA_LAKE_RIDGES)
+                half air=smoothstep(bands.g-softness,bands.g+softness,ray.y);
+                half foliage=smoothstep(bands.a-softness,bands.a+softness,ray.y)
+                    *(1-smoothstep(bands.b-softness,bands.b+softness,ray.y))
+                    *smoothstep(.002,.024,bands.b-bands.a);
+                half3 hills=lerp(half3(.068,.112,.086),half3(.004,.008,.017),_Night);
+                half3 crest=lerp(half3(.228,.298,.334),half3(.009,.014,.030),_Night);
+                half3 trees=lerp(half3(.024,.052,.032),half3(.0018,.0044,.009),_Night);
+                half3 silhouette=lerp(hills,crest,air)*lerp(.83,1.13,broad.r);
+                mirror=lerp(silhouette,mirror,visibility);
+                mirror=lerp(mirror,trees*(.71+.46*a.r),foliage);
+                visibility*=1-foliage;
+                #endif
                 // Direction-space derivatives filter the reflected star atlas.
                 // A fixed mip flickers on moving ripples and the distant shore.
                 half star=0;
@@ -101,9 +159,26 @@ Shader "Hida/Moving water"
                 half3 deep=lerp(half3(.026,.103,.108),half3(.014,.074,.091),_Lake);
                 half3 body=deep*(.763+.531*broad.r);
                 body=lerp(body,half3(.002,.009,.015),_Night);
+                #if defined(HIDA_LAKE_RIDGES)
+                // Transmit shallow water over the actual terrain and soften
+                // shadows from the baked crown projections along the bank.
+                half3 silt=lerp(half3(.116,.156,.102),half3(.005,.013,.017),_Night);
+                body=lerp(body,silt*(.64+.52*a.r),shallow*.772);
+                body*=1-.46*shade;
+                visibility*=1-.82*shade;
+                #endif
                 half foam=smoothstep(.661,.806,(a.r+b.a+broad.r)*.333)*_Turbulence;
                 half3 c=lerp(body,mirror,fresnel)+glitter*visibility+half3(.84,.922,1)*star*.615;
                 c=lerp(c,lerp(half3(.722,.827,.868),half3(.051,.087,.104),_Night),foam);
+                #if defined(HIDA_LAKE_RIDGES)
+                // Broken shallow crests follow measured distance to the bank.
+                // Filter them away as the pixel footprint exceeds one crest.
+                float washPhase=shoreMetres*3.91+t*1.58+1.97*a.r;
+                half wash=smoothstep(.57,.97,sin(washPhase))*(1-smoothstep(.46,2.91,fwidth(washPhase)));
+                half sparkle=wash*(1-smoothstep(.25,3.3,shoreMetres))
+                    *smoothstep(.23,.77,b.a)*(1-.74*shade);
+                c+=lerp(half3(.17,.178,.146),half3(.009,.013,.019),_Night)*sparkle;
+                #endif
                 #if defined(UNITY_COLORSPACE_GAMMA)
                 c=LinearToGammaSpace(c);
                 #endif

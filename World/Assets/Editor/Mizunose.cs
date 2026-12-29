@@ -232,13 +232,46 @@ public static class Mizunose {
    var l=Node("Wash",root,V(lamp.p)-Vector3.up*.29f).AddComponent<Light>();l.type=LightType.Point;l.range=lamp.radius;
    l.color=new Color(1,.69f,.39f);l.intensity=lamp.intensity*1.53f;l.renderMode=LightRenderMode.Auto;l.shadows=LightShadows.None;
   }
+  Places(root,plan);
+ }
+ static void AmbientSource(Transform parent,string clip,Vector3 where,float amount,float radius,float near,float width){
+  var g=Node("Sound | "+clip,parent,where);
+  var a=g.AddComponent<AudioSource>();
+  a.clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Hida/Sounds/"+clip+".wav");
+  if(!a.clip)throw new FileNotFoundException(clip);
+  a.minDistance=near;a.maxDistance=radius;
+  a.loop=true;a.volume=amount;a.playOnAwake=true;
+  a.spatialBlend=1;a.spatialize=true;a.dopplerLevel=0;
+  a.rolloffMode=AudioRolloffMode.Linear;
+  a.pitch=1+Mathf.Sin(where.z*1.41f+where.x*.34f)*.041f;
+  a.priority=(clip=="room"||clip=="rill")?118:clip=="birds"?171:151;
+  var sdk=g.AddComponent<VRC.SDK3.Components.VRCSpatialAudioSource>();
+  sdk.EnableSpatialization=true;sdk.UseAudioSourceVolumeCurve=true;
+  sdk.Near=near;sdk.Far=radius;sdk.Gain=0f;sdk.VolumetricRadius=width;
+  EditorUtility.SetDirty(a);EditorUtility.SetDirty(sdk);
+ }
+ static void Places(Transform root,Plan plan){
+  Transform day=HidaSkyRig.Day.transform,night=HidaSkyRig.Night.transform;
   foreach(var evt in plan.sound){
-   var a=Node(evt.name,root,V(evt.p)).AddComponent<AudioSource>();
-   a.clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Hida/Sounds/"+evt.name+".wav");if(!a.clip)throw new FileNotFoundException(evt.name);
-   a.spatialBlend=1;a.volume=evt.vol;a.loop=true;a.playOnAwake=true;a.dopplerLevel=0;
-   a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.7f;a.maxDistance=evt.radius;
-   a.pitch=1+Mathf.Sin(evt.p[2]*1.41f)*.045f;
+   Vector3 loc=V(evt.p);bool big=evt.name=="river"||evt.name=="wind";
+   AmbientSource(evt.name=="birds"?day:root,evt.name,loc,evt.vol,evt.radius,1.7f,big?3.1f:.86f);
   }
+  var p=plan.Path("pier").Last();
+  AmbientSource(root,"shore",p+new Vector3(-3.8f,-.38f,1.7f),.42f,29f,2.55f,1.3f);
+  AmbientSource(root,"shore",p+new Vector3(13.1f,-.38f,18.6f),.31f,32f,3.2f,2.3f);
+  AmbientSource(night,"evening",p+new Vector3(11,.72f,33f),.105f,57f,1.4f,2.1f);
+  AmbientSource(night,"paddy",p+new Vector3(-16,.3f,28),.145f,46f,1.34f,1.18f);
+  foreach(var pair in new[]{("highway",24),("edo",20)}){
+   var a=plan.Path(pair.Item1);
+   for(int i=4;i<a.Length;i+=pair.Item2){
+    var e=a[i]+new Vector3((i/pair.Item2)%2==0?-17:19,1.6f,0);
+    AmbientSource(night,"evening",e,.104f,52f,2,1.36f);
+   }
+  }
+  AmbientSource(night,"paddy",new Vector3(101,13.4f,-10),.142f,54,1.75f,2.5f);
+  AmbientSource(night,"paddy",new Vector3(99,11.8f,-71),.151f,54,1.75f,2.5f);
+  var summit=plan.Path("ridge").Last();
+  AmbientSource(root,"wind",summit+new Vector3(-9,4,-8),.30f,58,3,3.8f);
  }
  static void Switch(Transform root,Vector3 pos){
   var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name="朝と星夜を切り替える";g.transform.SetParent(root,false);

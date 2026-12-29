@@ -14,7 +14,7 @@ public static class HidaMotors
         Dial=14, Rubber=15, Lake=16, Light=17, Burgundy=18, Sand=19, Pane=-1;
     static readonly int[] Palette = { 0xD9DED9,0x1D415A,0xEBE2C5,0x18191A,0x2E3435,
         0xCDD3D4,0x868F94,0xF2F2E2,0xBD331D,0xF29F26,0x146A6B,0x77685B,0x374648,
-        0xE9BA39,0x81C4D5,0x292828,0x24505B,0xEBE3BB,0x772E23,0xBAA78A };
+        0xE9BA39,0x81C4D5,0x292828,0x24505B,0xEBE3BB,0x772E23,0xD6AB8E };
     static readonly Vector3 R=Vector3.right, U=Vector3.up, F=Vector3.forward;
     static readonly int[] Signs = { -1,1 };
     static Vector3 P(float x,float y,float z) { return new Vector3(x,y,z); }
@@ -67,7 +67,7 @@ public static class HidaMotors
         glass.EnableKeyword("_ALPHABLEND_ON");
         glass.SetFloat("_Glossiness",.88f);
         glass.color=new Color(.34f,.52f,.59f,.197f);
-        glass.renderQueue=(int)RenderQueue.Transparent;
+        glass.renderQueue=3000; // Transparent queue, including offline geometry export.
         return Cached=new[]{Store(body,"MotorEnamel.mat"),Store(glass,"Windshield.mat")};
     }
 
@@ -109,6 +109,39 @@ public static class HidaMotors
             var v=(b-a).normalized;
             var x=Vector3.Cross(v,Mathf.Abs(v.z)<.9f?F:U).normalized;
             Shape(m,.5f*(a+b),x*w,b-a,Vector3.Cross(x,v)*(d>0?d:w));
+        }
+        // All solids share the original atlas and body submesh. Rings are
+        // (height, lateral radius, depth radius, forward shift) in metres.
+        void Tri(int a,int b,int c) { opaque.Add(a);opaque.Add(b);opaque.Add(c); }
+        public void Profile(int m,Vector3 p,int n,Vector3 right,Vector3 up,params float[] rings) {
+            Vector3 forward=Vector3.Cross(right,up);
+            Vector2 tex=new Vector2((m+.5f)/32f,.5f);
+            int first=pos.Count;
+            for(int j=0;j<rings.Length;j+=4) {
+                Vector3 c=p+up*rings[j]+forward*rings[j+3];
+                int start=pos.Count;
+                for(int i=0;i<n;i++) {
+                    float a=2*Mathf.PI*i/n;
+                    pos.Add(c+right*(rings[j+1]*Mathf.Sin(a))+forward*(rings[j+2]*Mathf.Cos(a)));
+                    uv.Add(tex);
+                    int u=start+i,v=start+(i+1)%n;
+                    if(j>0) { Tri(u-n,v-n,u); Tri(u,v-n,v); }
+                }
+            }
+            int end=pos.Count-n;
+            for(int i=1;i<n-1;i++) {
+                Tri(first,first+i+1,first+i);
+                Tri(end,end+i,end+i+1);
+            }
+        }
+        public void Oval(int m,Vector3 c,float x,float y,float z,int n=8) {
+            Profile(m,c,n,R,U,-.96f*y,x*.3f,z*.3f,0,-.58f*y,x*.815f,z*.815f,0,
+                    0,x,z,0,.58f*y,x*.815f,z*.815f,0,.96f*y,x*.3f,z*.3f,0);
+        }
+        public void Taper(int m,Vector3 a,Vector3 b,float ra,float rb,int n=8) {
+            Vector3 axis=(b-a).normalized;
+            Vector3 side=Vector3.Cross(axis,Mathf.Abs(axis.z)<.9f?F:U).normalized;
+            Profile(m,a,n,side,axis,0,ra,ra,0,Vector3.Dot(b-a,axis),rb,rb,0);
         }
         public Mesh Save(string name) {
             var mesh=new Mesh();
@@ -190,12 +223,7 @@ public static class HidaMotors
             float py=y+.222f,pz=(l+.042f)*t;
             b.B(Trim,0,py,pz,.354f,.177f,.025f);
             b.B(k==0?Yellow:k==1?White:Teal,0,py,pz+.014f*t,.333f,.16f,.013f);
-            // Stamped abstract local fleet markings.
-            for(int i=0;i<4;i++) {
-                float px=(i-1.5f)*.062f;
-                b.B(k==2?White:Lake,px,py-.017f,pz+.022f*t,.013f,.065f,.006f);
-                b.B(k==2?White:Lake,px-.011f,py+.012f,pz+.022f*t,.033f,.011f,.006f);
-            }
+            Plate(b,k,t,P(0,py,pz+t*.024f));
         }
         foreach(int s in Signs) {
             float hx=s*(w-.19f),hy=k==2 ? .877f:belt-.183f;
@@ -211,6 +239,260 @@ public static class HidaMotors
         float gy=k==2 ? .869f:belt-.161f;
         b.B(Tire,0,gy,l,.83f*w,.183f,.028f);
         for(int i=-2;i<=2;i++)b.B(Steel,0,gy+i*.035f,l+.016f,.786f*w,.011f,.014f);
+        Brightwork(b,k,w,l,y,gy);
+    }
+
+    // Hand-drawn lettering. Input coordinates run left to right and down.
+    // "right" is the viewer's right, hence -X on forward-facing panels.
+    static void Stroke(Part b,int m,Vector3 c,Vector3 right,float unit,float ink,params int[] path) {
+        Vector3 norm=Vector3.Cross(U,right);
+        for(int i=2;i<path.Length;i+=2) {
+            Vector3 a=c+unit*(right*path[i-2]-U*path[i-1]);
+            Vector3 d=c+unit*(right*path[i]-U*path[i+1]);
+            Vector3 tangent=(d-a).normalized;
+            Vector3 half=Vector3.Cross(tangent,norm)*(.5f*ink);
+            a-=tangent*(.32f*ink);d+=tangent*(.32f*ink);
+            b.Q(m,norm,a-half,a+half,d+half,d-half);
+        }
+    }
+    static void Town(Part b,int m,Vector3 c,Vector3 r,float unit) {
+        float pen=1.37f*unit;
+        // Mizu
+        Vector3 a=c+unit*(U*8-r*30);
+        Stroke(b,m,a,r,unit,pen, 8,1, 8,14, 7,15, 5,15);
+        Stroke(b,m,a,r,unit,pen, 1,5, 6,5, 4,10, 1,13);
+        Stroke(b,m,a,r,unit,pen, 8,3, 10,8, 12,11, 15,13);
+        Stroke(b,m,a,r,unit,pen, 14,3, 10,7);
+        // Katakana no
+        a=c+unit*(U*8-r*10);
+        Stroke(b,m,a,r,unit,pen*1.25f, 13,2, 11,7, 8,11, 3,14);
+        // Se: water radical, bundle, page
+        a=c+unit*(U*8+r*6);
+        pen=1.03f*unit;
+        Stroke(b,m,a,r,unit,pen, 0,1, 2,3);
+        Stroke(b,m,a,r,unit,pen, 0,6, 2,7);
+        Stroke(b,m,a,r,unit,pen, 0,14, 2,10);
+        Stroke(b,m,a,r,unit,pen, 4,3, 10,3);
+        Stroke(b,m,a,r,unit,pen, 4,5, 10,5, 10,9, 4,9, 4,5);
+        Stroke(b,m,a,r,unit,pen, 7,1, 7,15);
+        Stroke(b,m,a,r,unit,pen, 7,9, 3,14);
+        Stroke(b,m,a,r,unit,pen, 7,9, 10,12);
+        Stroke(b,m,a,r,unit,pen, 12,1, 20,1);
+        Stroke(b,m,a,r,unit,pen, 16,1, 15,4);
+        Stroke(b,m,a,r,unit,pen, 13,4, 19,4, 19,12, 13,12, 13,4);
+        Stroke(b,m,a,r,unit,pen, 13,7, 19,7);
+        Stroke(b,m,a,r,unit,pen, 13,9, 19,9);
+        Stroke(b,m,a,r,unit,pen, 15,12, 11,15);
+        Stroke(b,m,a,r,unit,pen, 17,12, 20,15);
+    }
+    static readonly int[] Segments={63,6,91,79,102,109,125,7,127,111};
+    static readonly int[] Traces={-3,-5,3,-5, 3,-5,3,0, 3,0,3,5,
+        3,5,-3,5, -3,5,-3,0, -3,0,-3,-5, -3,0,3,0};
+    static void Number(Part b,int m,Vector3 c,Vector3 r,float unit,int digit) {
+        if(digit==1) {
+            Stroke(b,m,c,r,unit,unit*1.45f, -2,-3, 1,-5, 1,5);
+            return;
+        }
+        for(int j=0;j<7;j++) if((Segments[digit]&(1<<j))!=0) {
+            int i=4*j;
+            Stroke(b,m,c,r,unit,unit*1.45f,Traces[i],Traces[i+1],Traces[i+2],Traces[i+3]);
+        }
+    }
+    static void Route12(Part b,int m,Vector3 c,Vector3 r,float unit) {
+        Number(b,m,c-r*(unit*5),r,unit,1);
+        Number(b,m,c+r*(unit*5),r,unit,2);
+    }
+    static void Plate(Part b,int k,int t,Vector3 c) {
+        int ink=k==2?White:k==0?Tire:Lake;
+        Vector3 r=-R*t;
+        // Fictional district crest and local registration numbers.
+        Town(b,ink,c+U*.048f-r*.036f,r,.00246f);
+        Route12(b,ink,c+U*.048f+r*.084f,r,.00316f);
+        string digits=k==0?"5218":k==1?"4607":"1234";
+        c-=U*.022f;
+        for(int i=0;i<4;i++) {
+            Vector3 p=c+r*((i-1.5f)*.066f+(i<2?-.009f:.009f));
+            Number(b,ink,p,r,.00764f,digits[i]-'0');
+        }
+        Stroke(b,ink,c,r,.0061f,.009f, -2,0, 2,0);
+        foreach(int s in Signs) {
+            Vector3 bolt=c+U*.069f+r*(s*.141f);
+            b.Taper(Steel,bolt-F*(t*.003f),bolt+F*(t*.004f),.008f,.007f,6);
+            b.Rod(Trim,bolt+F*(t*.004f)-r*.004f,bolt+F*(t*.004f)+r*.004f,.0016f);
+        }
+    }
+    static void Transit(Part b,Vector3 c,Vector3 r) {
+        Town(b,Cream,c+r*.113f,r,.0108f);
+        Route12(b,White,c+r*.694f,r,.0106f);
+        Vector3 seal=c-r*.45f;
+        Stroke(b,Cream,seal,r,.0093f,.016f, -11,3, -5,-4, 1,2, 6,-5, 11,2);
+        Stroke(b,Cream,seal,r,.0093f,.014f, -9,6, -3,4, 4,6, 9,4);
+        Stroke(b,Sand,c,r,.01f,.007f, 50,-6, 50,6);
+    }
+
+    static void Brightwork(Part b,int k,float w,float l,float y,float gy) {
+        // A paired-peaks badge and recessed lamp reflectors.
+        b.B(Chrome,0,gy,l+.029f,.132f,.079f,.014f);
+        b.B(Trim,0,gy,l+.037f,.121f,.066f,.005f);
+        Stroke(b,Chrome,P(0,gy,l+.042f),-R,.006f,.008f,-8,2,-3,-3,1,1,4,-2,8,2);
+        foreach(int s in Signs) {
+            float hx=s*(w-.19f);
+            for(int j=0;j<3;j++) {
+                b.B(Chrome,hx-s*(.127f-.021f*j),gy-.021f,l+.034f,.004f,.094f,.005f);
+                b.B(Burgundy,hx,gy-.067f+j*.039f,-l-.032f,.081f,.009f,.008f);
+            }
+            b.B(Trim,s*(w-.17f),y+.026f,l+.051f,.104f,.057f,.012f);
+            b.B(Amber,s*(w-.17f),y+.034f,l+.061f,.08f,.026f,.009f);
+            b.B(Red,s*(w-.17f),y+.032f,-l-.054f,.113f,.038f,.016f);
+            if(k==2) {
+                float x=(w+.004f)*s;
+                for(int i=-1;i<=1;i++)b.B(Tan,x,.658f,i*1.282f,.01f,.504f,.008f);
+                for(int i=0;i<2;i++) {
+                    float z=i==0?-.641f:.641f;
+                    b.B(Trim,x,.822f,z,.013f,.049f,.18f);
+                    b.B(Steel,x+.013f*s,.832f,z,.012f,.025f,.146f);
+                    b.B(Chrome,x+.021f*s,.825f,z,.009f,.012f,.098f);
+                }
+                b.B(Tan,x,.911f,0,.011f,.009f,2.57f);
+                b.B(Steel,x,.416f,0,.016f,.021f,2.553f);
+                foreach(int t in Signs) {
+                    b.B(Trim,x,.891f,t*2.938f,.024f,.064f,.134f);
+                    b.B(Amber,x+.014f*s,.892f,t*2.938f,.016f,.039f,.096f);
+                    b.B(Chrome,s*.531f,.737f,t*(l+.008f),.131f,.016f,.021f);
+                }
+                // Convex lower pane and black separator in the truck mirror.
+                b.B(Trim,s*(w+.116f),1.825f,2.938f,.141f,.011f,.011f);
+                b.B(Steel,s*(w+.116f),1.793f,2.938f,.131f,.048f,.01f);
+            } else if(k==0) {
+                for(int j=0;j<3;j++) {
+                    float z=-1.482f+.739f*j;
+                    b.B(Steel,s*.742f,.962f,z,.015f,.258f,.045f);
+                    foreach(int t in Signs)
+                        b.Taper(Chrome,P(s*.748f,.964f+t*.096f,z),P(s*.756f,.964f+t*.096f,z),.008f,.007f,6);
+                }
+                b.B(Steel,s*.475f,1.031f,-1.703f,.068f,.189f,.024f);
+                b.B(Chrome,s*.479f,1.083f,-1.719f,.117f,.025f,.021f);
+                b.B(Amber,s*.745f,.789f,1.416f,.027f,.04f,.087f);
+            } else {
+                b.B(Chrome,s*.889f,.452f,-.006f,.012f,.016f,1.855f);
+                b.B(Amber,s*.885f,.733f,1.296f,.018f,.039f,.109f);
+                b.B(Trim,s*.883f,.639f,.783f,.01f,.432f,.009f);
+                b.B(Steel,s*.888f,.646f,.807f,.007f,.399f,.006f);
+            }
+        }
+    }
+
+    // +X is the right side of the cabin. The face origin is at eye level,
+    // 80 mm behind the cornea. Keep the head and hands off the windshield.
+    static void Head(Part b,int k,Vector3 p) {
+        int hair=k==0?Trim:Tire;
+        float f=k==1? .95f:1;
+        b.Profile(Sand,p,14,R,U, -.104f,.028f,.037f,.029f,
+                  -.09f,.047f,.055f,.015f, -.066f,.063f*f,.072f,.006f,
+                  -.029f,.076f*f,.081f,.003f, .001f,.075f*f,.083f,0,
+                  .036f,.076f*f,.086f,-.001f, .078f,.067f,.072f,-.006f,
+                  .101f,.041f,.053f,-.009f);
+        b.Oval(hair,p+P(0,.042f,-.041f),.081f,.084f,.073f,12);
+        b.Oval(hair,p+P(0,.079f,-.004f),.082f,.055f,.094f,12);
+        foreach(int s in Signs) {
+            b.Oval(Sand,p+P(s*.075f*f,-.018f,-.006f),.013f,.029f,.016f,6);
+            b.Oval(Tan,p+P(s*.086f*f,-.017f,-.005f),.003f,.016f,.008f,5);
+            b.Oval(hair,p+P(s*.067f*f,.036f,.014f),.013f,.052f,.043f,7);
+            b.Rod(hair,p+P(s*.017f,.015f,.082f),p+P(s*.047f,.018f,.069f),.006f,.005f);
+            b.Rod(Tan,p+P(s*.015f,0,.083f),p+P(s*.045f,.002f,.068f),.005f,.004f);
+            b.Oval(Tire,p+P(s*.029f,0,.077f),.005f,.004f,.003f,5);
+            if(k==0) {
+                b.Rod(Trim,p+P(s*.008f,.009f,.095f),p+P(s*.057f,.009f,.08f),.003f);
+                b.Rod(Trim,p+P(s*.057f,.009f,.08f),p+P(s*.079f,.004f,-.009f),.004f);
+                b.Rod(Trim,p+P(s*.057f,.009f,.08f),p+P(s*.053f,-.018f,.08f),.003f);
+                b.Rod(Trim,p+P(s*.053f,-.018f,.08f),p+P(s*.016f,-.019f,.094f),.002f);
+                b.Rod(Trim,p+P(s*.016f,-.019f,.094f),p+P(s*.008f,.009f,.095f),.002f);
+            }
+        }
+        b.Oval(Sand,p+P(0,-.018f,.082f),.011f,.024f,.016f,7);
+        b.Oval(Burgundy,p+P(0,-.057f,.079f),.019f,.0024f,.003f,6);
+        if(k==1) {
+            b.Oval(Tire,p+P(0,.008f,-.109f),.053f,.055f,.046f);
+            b.Oval(Burgundy,p+P(.021f,.028f,-.101f),.048f,.017f,.035f);
+            b.Taper(Tire,p+P(.046f,.084f,.035f),p+P(-.059f,.042f,.065f),.033f,.011f);
+            foreach(int s in Signs)b.Oval(Light,p+P(s*.079f,-.043f,-.005f),.006f,.007f,.006f,5);
+        } else {
+            int cap=k==0?Lake:Petrol;
+            b.Profile(cap,p,14,R,U, .038f,.085f,.098f,-.006f,
+                      .071f,.09f,.104f,-.005f, .116f,.097f,.105f,.003f,
+                      .139f,.065f,.069f,.008f);
+            b.Oval(k==0?Lake:Tire,p+P(0,.043f,.101f),.078f,.009f,.06f,12);
+            if(k==2) {
+                b.Profile(Trim,p,14,R,U, .04f,.086f,.099f,-.005f,.066f,.091f,.106f,-.005f);
+                b.Profile(Yellow,p,14,R,U, .05f,.089f,.104f,-.005f,.055f,.09f,.105f,-.005f);
+                b.Oval(Yellow,p+P(0,.09f,.103f),.014f,.017f,.005f);
+            } else b.Rod(Trim,p+P(-.009f,.009f,.094f),p+P(.009f,.009f,.094f),.003f);
+        }
+    }
+
+    static void Driver(Part b,int k,Vector3 eye,Vector3 wheel) {
+        float cushion=k==0? .7055f:k==1? .5645f:1.3985f;
+        float seatZ=k==0? .879f:k==1? .101f:2.156f;
+        float floor=k==0? .436f:k==1? .366f:.978f;
+        int shirt=k==0?Teal:k==1?Burgundy:Ivory;
+        int sleeve=k==2?Ivory:shirt;
+        Vector3 hip=P(eye.x,cushion+.075f,seatZ+.01f);
+        Vector3 chest=P(eye.x,eye.y-.185f,seatZ+.016f);
+        b.Oval(Seat,hip,.165f,.088f,.108f,10);
+        float h=chest.y-hip.y;
+        b.Profile(shirt,chest,14,R,U,-h,.164f,.112f,0,-h*.74f,.153f,.106f,.009f,
+                  -.077f,.171f,.119f,.002f,0,.187f,.099f,-.006f,
+                  .038f,.14f,.084f,-.004f,.054f,.065f,.065f,0);
+        b.Taper(Sand,chest+U*.035f,eye+P(0,-.049f,-.012f),.057f,.049f,10);
+        Head(b,k,eye+P(0,0,k==2?-.017f:-.008f));
+        foreach(int s in Signs) {
+            Vector3 leg=hip+R*(s*.084f);
+            Vector3 knee=P(leg.x+s*.018f,cushion+.061f,eye.z+.226f);
+            Vector3 ankle=P(knee.x,floor+.082f,eye.z+.309f);
+            b.Taper(Seat,leg,knee,.082f,.062f);
+            b.Oval(Seat,knee,.064f,.062f,.064f);
+            b.Taper(Seat,knee,ankle,.061f,.043f);
+            b.Oval(Rubber,ankle+P(0,-.039f,.058f),.047f,.043f,.109f);
+            Vector3 shoulder=chest+P(s*.16f,-.011f,0);
+            Vector3 elbow=eye+P(s*.19f,-.407f,.147f);
+            // Hold two existing rim vertices (20 and 160 degrees). The
+            // knuckles wrap the outer side; the thumb rests on the spoke.
+            Vector3 rim=wheel+R*(s*.15694f)+(U*.811f+F*.585f)*.05712f;
+            Vector3 wrist=rim+P(s*.009f,-.026f,-.058f);
+            b.Oval(sleeve,shoulder,.065f,.063f,.077f);
+            b.Taper(sleeve,shoulder,elbow,.067f,.049f,10);
+            b.Oval(sleeve,elbow,.051f,.052f,.052f);
+            b.Taper(sleeve,elbow,wrist,.051f,.038f,10);
+            b.Taper(k==2?White:Trim,wrist+.09f*(elbow-wrist),wrist,.041f,.04f);
+            int glove=k==2?White:Sand;
+            b.Oval(glove,rim+P(s*.016f,-.011f,-.026f),.03f,.047f,.043f);
+            b.Taper(glove,rim+P(0,-.023f,-.043f),rim+P(-s*.024f,.019f,-.012f),.016f,.012f,6);
+            for(int i=-1;i<=2;i++) {
+                Vector3 finger=rim+(U*.811f+F*.585f)*(.017f*i-.01f);
+                b.Taper(glove,finger+P(s*.032f,-.007f,-.018f),finger+P(-s*.001f,-.006f,.019f),.012f,.009f,6);
+            }
+            b.Rod(k==0?Lake:Cream,chest+P(s*.066f,.045f,.062f),chest+P(s*.025f,-.018f,.112f),.035f,.014f);
+        }
+        if(k==2) {
+            b.Oval(Petrol,chest+P(0,-.011f,.101f),.018f,.023f,.021f);
+            b.Rod(Petrol,chest+P(0,-.019f,.103f),chest+P(0,-.143f,.125f),.031f,.009f);
+            b.Shape(White,chest+P(-.094f,-.041f,.093f),P(.067f,0,.028f),U*.024f,P(-.003f,0,.007f));
+            b.Rod(Petrol,chest+P(-.12f,-.044f,.087f),chest+P(-.074f,-.044f,.107f),.004f);
+        } else if(k==1) {
+            b.Oval(Cream,chest+P(0,.047f,.022f),.096f,.038f,.074f,10);
+            b.Rod(Cream,chest+P(-.066f,.055f,.08f),chest+P(.036f,-.119f,.126f),.054f,.015f);
+        } else {
+            b.Rod(Steel,chest+P(0,-.03f,.116f),hip+P(0,.018f,.12f),.008f);
+        }
+        Vector3 anchor=chest+P(.198f,k==0?-.015f:.028f,-.186f);
+        Vector3 buckle=hip+P(-.17f,.007f,.069f);
+        b.Shape(Red,buckle,R*.035f,U*.038f,F*.032f);
+        Vector3[] belt={anchor,chest+P(.14f,.047f,0),chest+P(.099f,.017f,.093f),
+            chest+P(.046f,-.052f,.127f),hip+P(-.083f,.089f,.123f),buckle};
+        for(int i=1;i<belt.Length;i++) {
+            Vector3 across=i==1?R*.046f:P(.037f,-.026f,0);
+            b.Shape(Rubber,(belt[i-1]+belt[i])*.5f,across,1.03f*(belt[i]-belt[i-1]),i==1?U*.007f:F*.007f);
+        }
     }
 
     static void SeatPair(Part b,float x,float y,float z,float width,int m) {
@@ -249,15 +531,12 @@ public static class HidaMotors
             b.B(Chrome,(w+.116f)*s,my,mz-.104f,.14f,k==2 ? .261f:.082f,.011f);
             if(k==2) {
                 for(int i=0;i<6;i++) {
-                    float z=rear+.88f+i*.908f;
+                    float z=i==5 ? (s>0 ? 1.79f:1.744f) : rear+.88f+i*.908f;
                     b.Rod(k,P(w*s,belt,z),P(tw*s,top,z),.087f,.089f);
                 }
                 b.B(Teal,(w+.006f)*s,1.142f,0,.018f,.212f,6.51f);
                 b.B(Burgundy,(w+.006f)*s,.986f,0,.018f,.044f,6.51f);
-                for(int i=0;i<6;i++) {
-                    float x=(w+.014f)*s;
-                    b.Rod(Cream,P(x,1.05f,-.929f+i*.301f),P(x,1.213f,-.761f+i*.301f),.027f);
-                }
+                Transit(b,P((w+.02f)*s,1.142f,-.086f),s*F);
                 if(s<0) {
                     for(int i=0;i<3;i++) {
                         b.B(Trim,-w-.01f,.836f,1.744f+.456f*i,.026f,1.016f,.039f);
@@ -309,19 +588,22 @@ public static class HidaMotors
         // clear of the right-hand driving eye and the passenger sightlines.
         float wheelZ=eyeZ+.368f;
         float wheelY=eyeY-.34f;
-        float depth=Mathf.Max(.12f,front-wheelZ-.091f);
+        float depth=Mathf.Max(.12f,front-wheelZ-(k==1 ? .182f:.091f));
         b.B(Seat,0,belt+.046f,front-depth*.5f-.044f,2*w-.143f,.12f,depth);
-        b.B(Trim,eyeX,belt+.119f,wheelZ+.167f,.39f,.138f,.168f);
-        b.B(Dial,eyeX,belt+.134f,wheelZ+.078f,.276f,.057f,.013f);
+        float panelZ=wheelZ+(k==1 ? .065f:0);
+        b.B(Trim,eyeX,belt+.119f,panelZ+.167f,.39f,.138f,.168f);
+        b.B(Dial,eyeX,belt+.134f,panelZ+.078f,.276f,.057f,.013f);
         b.B(Tire,eyeX,wheelY,wheelZ+.081f,.115f,.103f,.181f);
-        b.B(Tire,0,belt+.075f,wheelZ+.042f,.242f,.097f,.024f);
-        for(int i=0;i<3;i++)b.B(Steel,0,belt+.041f+.027f*i,wheelZ+.026f,.204f,.006f,.017f);
-        b.B(Red,0,belt+.073f,wheelZ+.015f,.026f,.035f,.013f);
+        b.B(Tire,0,belt+.075f,panelZ+.042f,.242f,.097f,.024f);
+        for(int i=0;i<3;i++)b.B(Steel,0,belt+.041f+.027f*i,panelZ+.026f,.204f,.006f,.017f);
+        b.B(Red,0,belt+.073f,panelZ+.015f,.026f,.035f,.013f);
         foreach(int s in Signs) {
             float dial=eyeX+s*.069f;
-            b.B(Trim,dial,belt+.134f,wheelZ+.072f,.094f,.04f,.008f);
-            b.Rod(White,P(dial,belt+.117f,wheelZ+.063f),P(dial+.018f*s,belt+.15f,wheelZ+.063f),.005f);
+            b.B(Trim,dial,belt+.134f,panelZ+.072f,.094f,.04f,.008f);
+            b.Rod(White,P(dial,belt+.117f,panelZ+.063f),P(dial+.018f*s,belt+.15f,panelZ+.063f),.005f);
         }
+        if(k==1)b.B(Seat,0,belt+.063f,panelZ+.064f,.252f,.11f,.058f);
+        b.Rod(Trim,P(eyeX,wheelY,wheelZ+.112f),P(eyeX,belt+.053f,panelZ+.169f),.085f);
         Vector3 center=P(eyeX,wheelY,wheelZ);
         for(int i=0;i<18;i++) {
             float a=i*Mathf.PI/9,beta=(i+1)*Mathf.PI/9;
@@ -338,6 +620,7 @@ public static class HidaMotors
             float q=Mathf.Lerp(front,frontTop,.085f);
             b.Rod(Tire,P(s*w*.019f,belt+.035f,front+.018f),P(s*w*.63f,belt+(top-belt)*.085f,q+.019f),.014f);
         }
+        Driver(b,k,P(eyeX,eyeY,eyeZ),center);
     }
     static void Pickup(Part b) {
         Cabin(b,0,.74f,.877f,1.718f,.322f,1.679f,.368f,1.397f,.355f,1.35f,.95f);
@@ -363,6 +646,17 @@ public static class HidaMotors
         b.B(Lake,-.2f,1.281f,-.525f,.807f,.194f,1.161f);
         foreach(int s in Signs)b.Rod(Sand,P(.736f*s,.81f,-.723f),P(.397f*s-.2f,1.389f,-.623f),.026f);
         b.B(Sand,-.199f,1.389f,-.623f,.807f,.024f,.027f);
+        // A slatted market tote on the ribbed bed, visible from above.
+        b.B(Lake,.439f,.921f,-1.283f,.418f,.04f,.491f);
+        foreach(int s in Signs) {
+            foreach(int t in Signs)b.B(Teal,.439f+.194f*s,1.052f,-1.283f+.229f*t,.032f,.258f,.033f);
+            for(int j=0;j<5;j++) {
+                b.B(Teal,.439f+.2f*s,.962f+.047f*j,-1.283f,.019f,.032f,.464f);
+                b.B(Teal,.439f,.962f+.047f*j,-1.283f+.236f*s,.401f,.032f,.019f);
+            }
+            b.B(Lake,.439f+.2f*s,1.183f,-1.283f,.028f,.027f,.5f);
+            b.B(Lake,.439f,1.183f,-1.283f+.236f*s,.393f,.027f,.028f);
+        }
     }
     static void Sedan(Part b) {
         Cabin(b,1,.88f,.903f,1.408f,-1.726f,1.13f,-.957f,.403f,.382f,1.16f,.15f);
@@ -413,24 +707,26 @@ public static class HidaMotors
         for(int i=0;i<9;i++)b.B(Steel,0,2.807f,-1.323f+.106f*i,1.131f,.027f,.038f);
         b.B(Trim,0,2.447f,3.174f,1.429f,.281f,.162f);
         b.B(Tire,0,2.448f,3.26f,1.367f,.236f,.023f);
-        // Original LED glyphs for the fictional local route 12, 湖畔.
-        string[][] letters={
-            new[]{"010","110","010","010","010","010","111"},
-            new[]{"111","001","001","111","100","100","111"},
-            new[]{"100100111","000100101","011110111","100100101","000100111","001110101","011010111","011011001","101111011"},
-            new[]{"000000100","111010101","101001110","101000100","111011111","101000100","101011111","111000100","000000100"}
-        };
-        float start=.48f;
-        foreach(string[] glyph in letters) {
-            for(int y=0;y<glyph.Length;y++)
-                for(int x=0;x<glyph[y].Length;x++) if(glyph[y][x]=='1') {
-                    float px=start-x*.023f,py=2.448f+((glyph.Length-1)*.5f-y)*.022f;
-                    Vector3 c=P(px,py,3.273f);
-                    b.Q(Amber,F,c-.009f*R-.009f*U,c+.009f*R-.009f*U,
-                        c+.009f*R+.009f*U,c-.009f*R+.009f*U);
-                }
-            start-=glyph[0].Length*.023f+.095f;
+        // Route 12 to Mizunose. Lettering is outside the glass and panel.
+        Route12(b,Amber,P(.474f,2.448f,3.275f),-R,.016f);
+        b.B(Steel,.242f,2.448f,3.275f,.008f,.166f,.006f);
+        Town(b,Amber,P(-.228f,2.448f,3.275f),-R,.0136f);
+        b.B(Trim,0,2.35f,-3.197f,.976f,.218f,.063f);
+        b.B(Tire,0,2.35f,-3.237f,.937f,.182f,.021f);
+        Route12(b,Amber,P(-.302f,2.35f,-3.251f),R,.012f);
+        Town(b,Amber,P(.143f,2.35f,-3.251f),R,.0106f);
+        // Stainless threshold and safety strips on the left boarding doors.
+        b.B(Trim,-1.046f,.341f,2.199f,.087f,.058f,.984f);
+        b.B(Yellow,-1.082f,.368f,2.199f,.029f,.025f,.917f);
+        for(int i=0;i<2;i++) {
+            float z=1.975f+.453f*i;
+            b.B(Trim,-1.067f,.493f,z,.015f,.029f,.383f);
+            b.B(Trim,-1.067f,1.287f,z,.015f,.028f,.383f);
+            b.B(Steel,-1.068f,.877f,z,.014f,.023f,.371f);
+            b.B(Amber,-1.073f,.714f,z,.013f,.036f,.328f);
         }
+        b.B(Steel,-1.041f,.959f,2.677f,.039f,.358f,.048f);
+        b.B(Trim,-1.064f,.962f,2.684f,.023f,.196f,.032f);
     }
 
     static Transform Attach(Transform parent,string name,Mesh mesh,Material[] materials) {
