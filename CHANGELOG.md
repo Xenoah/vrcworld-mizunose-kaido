@@ -6,3 +6,4 @@
 |---|---|---|
 | 中間記録 | `3a2abe6f821acc88f963df399ff1708b2afd68cc` | 初期制作データ。地形・街道・店舗・環境音とUnity生成コードを収録。この時点には保存済みUnityシーンがありません。 |
 | 中間記録 | `557da6c3cddb0e7a32760e09b2357255d0e603ae` | Unity 2022.3.22f1で最初の保存シーンを作成し、17経路と29視点を検査。 |
+| [v0.1.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.1.0) | `b9f8407feee1eb35df0011fbcbf7a3e6350b97e4` | 初回保存と同一のシーンに、ClientSim用の入力設定を反映。現代と江戸の両地区、朝市、橋と桟橋、夜の切替、歩行者、荷駄馬、車両を収録。 |

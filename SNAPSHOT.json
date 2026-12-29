@@ -1,6 +1,11 @@
 {
-  "source": "557da6c3cddb0e7a32760e09b2357255d0e603ae",
-  "release": null,
-  "archive": {},
+  "source": "b9f8407feee1eb35df0011fbcbf7a3e6350b97e4",
+  "release": "v0.1.0",
+  "archive": {
+    "Mizunose-Unity-v0.1.0.zip": {
+      "bytes": 285604756,
+      "sha256": "bad9de4c969418cade2c2de8e1a15cee2530f98a8da8980a4c87720f8eea6c29"
+    }
+  },
   "blenderSource": null
 }
