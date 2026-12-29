@@ -67,7 +67,13 @@ def land():
    if abs(x-road(z))<18 or abs(x-edo(z))<16 or abs(x-river(z))<15 or basin(x,z)<1.02:m='earth'
    elif dh>.85:m='rock'
    elif y>30:m='hill'
-   G[min(4,max(0,int((x+500)//200)))].quad(m,a[j],b[j],b[j+1],a[j+1])
+   cell=G[min(4,max(0,int((x+500)//200)))]
+   # The north road ends at z=286. Continue the surrounding hill cover
+   # above 30 m, keeping the riverbank and the original material slots.
+   if m=='earth' and z>=300 and y>30 and abs(x-road(z))<18 and abs(x-river(z))>=15:
+    cell.parts.setdefault('earth',bytearray())
+    m='hill'
+   cell.quad(m,a[j],b[j],b[j+1],a[j+1])
   a=b
   if (z+504)%100==0:
    for g in G:g.finish()

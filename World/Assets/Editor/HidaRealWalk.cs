@@ -131,6 +131,7 @@ public static class HidaRealWalk
     static VRCPlayerApi local;
     static ClientSimPlayerController body;
     static CharacterController capsule;
+    static HidaEye06 eye;
     static int index,firstReady=-1;
     static bool started,done;
     static string fatal;
@@ -198,6 +199,11 @@ public static class HidaRealWalk
         SessionState.SetInt(Key+"code",2);
         try{
             if(data==null)data=new Report();
+            if(eye!=null){
+                try{eye.Close(pass);}
+                catch(Exception problem){pass=false;why+=" Eye06: "+problem.Message;}
+                finally{eye=null;}
+            }
             data.status=pass?"passed":"failed";data.reason=why;
             if(leg!=null && leg.status=="incomplete" && leg.reason.Length==0)leg.reason=why;
             Save();
@@ -264,6 +270,8 @@ public static class HidaRealWalk
             throw new InvalidOperationException("Invalid live speed, timestep or gravity");
         if(Physics.GetIgnoreLayerCollision(capsule.gameObject.layer,0))
             throw new InvalidOperationException("Local player does not collide with world Default layer");
+        if(Args.Contains("-hidaEye06"))
+            eye=HidaEye06.Open(local,capsule,data.requested,Args.Contains("-hidaOneWay"),data.dt,data.speed);
         trace=new StreamWriter(BasePath+".csv",false,new UTF8Encoding(false),65536);
         trace.WriteLine("route,stage,physics_step,fixed_s,render_frame,target,station_xz_m,api_x,api_y,api_z,body_x,body_y,body_z,api_grounded,controller_grounded,last_flags,dxz_m,dy_m,cmd_x,cmd_y,cmd_z,velocity_x,velocity_y,velocity_z,surface_y,surface");
         data.status="walking";Save();
@@ -414,6 +422,8 @@ public static class HidaRealWalk
             if(air>.35f){Complete("Unsupported",p);return;}
             if(stall>1.25f){Complete("Blocked",p);return;}
             if(leg.elapsed>leg.nominalM/data.speed*1.6f+7){Complete("Leg time limit",p);return;}
+            if(eye!=null)
+                eye.Observe(leg.route,index,leg.steps,data.physicsSteps,target,leg.stationM,leg.nominalM,p,line);
             bool last=target==points.Length-1;
             float tol=last? .009f:Mathf.Max(.035f,dt*data.speed*1.1f);
             if(Flat(to-p).magnitude<=tol && (!last||grounded)){

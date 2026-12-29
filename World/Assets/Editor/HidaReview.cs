@@ -15,7 +15,7 @@ using Watch=System.Diagnostics.Stopwatch;
 // Everything in this file runs in the Editor only. No online publish API.
 public static class HidaReview{
  static string Output=>Path.Combine(Mizunose.Root,"Reports");
- static string Media=>Path.Combine(Mizunose.Root,"Shots","Final06");
+ static string Media=>Path.Combine(Mizunose.Root,"Shots","Final06B");
  static void Load(){
   if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new OperationCanceledException();
   EditorSceneManager.OpenScene(Mizunose.scenePath,OpenSceneMode.Single);
@@ -70,7 +70,7 @@ public static class HidaReview{
   RenderTexture.active=prev;
   image.Apply(false,false);
   elapsed.Sort();
-  File.WriteAllBytes(Path.Combine(Media,"MizunoseF06_"+basename+".png"),image.EncodeToPNG());
+  File.WriteAllBytes(Path.Combine(Media,"MizunoseF06B_"+basename+".png"),image.EncodeToPNG());
   log.AppendLine(FormattableString.Invariant($"{basename},{rt.width},{rt.height},{elapsed[2]:F3},{Stat("batches")},{Stat("triangles")},{Stat("setPassCalls")}"));
  }
  [MenuItem("Mizunose/3. Inspect and render locally")]

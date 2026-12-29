@@ -157,6 +157,84 @@ public static class HidaPoseExport
         return (short)Mathf.RoundToInt(Mathf.Clamp(v,-1,1)*32767f);
     }
 
+    // Restrict the matrix audit to the nine road walkers. Other residents,
+    // the pack train and cars must retain the original binary conventions.
+    static readonly string[] RoadWalkers = {
+        "Market_01","Market_02","Market_03","Market_04","Market_05",
+        "Pass_01","Pass_02","Pass_03","Pass_04"
+    };
+
+    static Matrix4x4 WalkerWorld(Entry item,Vector3[] baked,Matrix4x4 full) {
+        var skin=item.draw as SkinnedMeshRenderer;
+        Require(skin && skin.sharedMesh==item.mesh && skin.name=="Road",
+                "unexpected walker renderer "+item.actor);
+        var road=skin.transform;
+        var rigid=Matrix4x4.TRS(road.position,road.rotation,Vector3.one);
+
+        // Stripping a positive uniform scalar preserves normal directions and
+        // winding. Do not infer a sign from lossyScale or normalize away shear.
+        var x=full.MultiplyVector(Vector3.right);
+        var y=full.MultiplyVector(Vector3.up);
+        var z=full.MultiplyVector(Vector3.forward);
+        float scale=(x.magnitude+y.magnitude+z.magnitude)/3f;
+        float tol=scale*.00002f;
+        bool removable=scale>1e-6f && full.determinant>1e-8f &&
+            (x-scale*rigid.MultiplyVector(Vector3.right)).magnitude<=tol &&
+            (y-scale*rigid.MultiplyVector(Vector3.up)).magnitude<=tol &&
+            (z-scale*rigid.MultiplyVector(Vector3.forward)).magnitude<=tol;
+        for(Transform t=road;t!=null;t=t.parent) {
+            var s=t.localScale;
+            if(!(s.x>0 && s.y>0 && s.z>0))removable=false;
+        }
+
+        // HidaWalkers binds every corner to exactly one bone at weight 1.
+        // Do not silently truncate a future blended or morphed character.
+        var source=item.mesh.vertices;
+        var weights=item.mesh.boneWeights;
+        var binds=item.mesh.bindposes;
+        var bones=skin.bones;
+        Require(source.Length==baked.Length && baked.Length>0 && weights.Length==source.Length &&
+                binds.Length==bones.Length && item.mesh.blendShapeCount==0,
+                "unsupported walker buffers "+item.actor);
+        var toWorld=new Matrix4x4[bones.Length];
+        for(int i=0;i<bones.Length;i++){
+            Require(bones[i]!=null,"missing walker bone "+item.actor);
+            toWorld[i]=bones[i].localToWorldMatrix*binds[i];
+        }
+        double sumA=0,sumB=0;
+        float peakA=0,peakB=0;
+        for(int i=0;i<source.Length;i++){
+            var weight=weights[i];
+            int bone=weight.boneIndex0;
+            if(weight.weight0!=1f || weight.weight1!=0f || weight.weight2!=0f || weight.weight3!=0f ||
+               bone<0 || bone>=toWorld.Length)
+                throw new InvalidDataException("Expected single-weight walker "+item.actor+" vertex "+i);
+            Vector3 target=toWorld[bone].MultiplyPoint3x4(source[i]);
+            float a=(target-full.MultiplyPoint3x4(baked[i])).sqrMagnitude;
+            float b=(target-rigid.MultiplyPoint3x4(baked[i])).sqrMagnitude;
+            if(!(a>=0 && b>=0 && a<float.PositiveInfinity && b<float.PositiveInfinity))
+                throw new InvalidDataException("Non-finite walker residual "+item.actor);
+            sumA+=a;sumB+=b;
+            peakA=Mathf.Max(peakA,a);peakB=Mathf.Max(peakB,b);
+        }
+        double rmsA=Math.Sqrt(sumA/baked.Length),rmsB=Math.Sqrt(sumB/baked.Length);
+        peakA=Mathf.Sqrt(peakA);peakB=Mathf.Sqrt(peakB);
+        const double rmsLimit=.00020,peakLimit=.00075;
+        bool fitsA=rmsA<=rmsLimit && peakA<=peakLimit;
+        bool fitsB=removable && rmsB<=rmsLimit && peakB<=peakLimit;
+        // Keep the previous transform for a sub-micrometre tie.
+        bool useB=fitsB && (!fitsA || (rmsB+.000001<rmsA && peakB<=peakA));
+        string choice=useB?"rigid":fitsA?"full":"unresolved";
+        Debug.Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "People06_MATRIX {0} choice={1} n={2} scale={3:F7} det={4:F7} uniformPositive={5} "+
+            "fullRms_m={6:F8} fullMax_m={7:F8} rigidRms_m={8:F8} rigidMax_m={9:F8}",
+            item.actor,choice,baked.Length,scale,full.determinant,removable,rmsA,peakA,rmsB,peakB));
+        // The surrounding export already writes a temporary file first.
+        // Reject an unsupported rig before replacing the prior snapshot.
+        Require(fitsA || fitsB,"no verified walker matrix for "+item.actor);
+        return useB?rigid:full;
+    }
+
     static int WriteMesh(BinaryWriter w,Entry item,Mesh posed,Dictionary<Material,Surface> maps) {
         Mesh src=item.mesh;
         var pos=posed.vertices;
@@ -199,6 +277,8 @@ public static class HidaPoseExport
         w.Write(item.role);
         Text(w,item.actor); Text(w,item.draw.name); Text(w,src.name);
         var matrix=item.draw.transform.localToWorldMatrix;
+        if(item.role==0 && Array.IndexOf(RoadWalkers,item.actor)>=0)
+            matrix=WalkerWorld(item,pos,matrix);
         Require(Mathf.Abs(matrix.determinant)>1e-8f,"singular transform "+item.actor);
         for(int row=0;row<3;row++)
             for(int col=0;col<4;col++) Float(w,matrix[row,col]);
@@ -245,7 +325,7 @@ public static class HidaPoseExport
                     try {
                         if(entry.draw is SkinnedMeshRenderer skin) {
                             baked=new Mesh();
-                            // Keep scale in the matrix, never apply it twice.
+                            // The nine road walkers verify scale against their saved bones in WriteMesh.
                             skin.BakeMesh(baked,false);
                         }
                         triangles+=WriteMesh(w,entry,baked?baked:entry.mesh,maps);

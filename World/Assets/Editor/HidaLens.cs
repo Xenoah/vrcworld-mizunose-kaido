@@ -22,7 +22,7 @@ public static class HidaLens {
   var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
   var before=RenderTexture.active;
   c.targetTexture=rt;
-  string path=Path.Combine(Mizunose.Root,"Shots","Close06");
+  string path=Path.Combine(Mizunose.Root,"Shots","Close06B");
   Directory.CreateDirectory(path);
   var report=new StringBuilder("name,eyeX,eyeY,eyeZ,targetX,targetY,targetZ,fov,night\n");
   var sw=Object.FindObjectOfType<HidaLight>();
@@ -31,7 +31,7 @@ public static class HidaLens {
    c.transform.position=p;c.transform.LookAt(t);c.fieldOfView=fov;
    c.Render();c.Render();RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
    RenderTexture.active=before;
-   File.WriteAllBytes(Path.Combine(path,"Close06_"+name+".png"),image.EncodeToPNG());
+   File.WriteAllBytes(Path.Combine(path,"Close06B_"+name+".png"),image.EncodeToPNG());
    report.AppendLine(FormattableString.Invariant($"{name},{F(p)},{F(t)},{fov},{night}"));
   }
   try{
@@ -96,7 +96,7 @@ public static class HidaLens {
    if(sw&&sw.festival.activeSelf)sw.Interact();
    RenderTexture.active=before;c.targetTexture=null;RenderTexture.ReleaseTemporary(rt);
    Object.DestroyImmediate(image);Object.DestroyImmediate(g);
-   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close06.csv"),report.ToString());
+   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close06b.csv"),report.ToString());
   }
  }
 }

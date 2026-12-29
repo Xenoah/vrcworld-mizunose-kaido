@@ -215,7 +215,18 @@ public static partial class HidaWalkers
                 }
             }
             int last=coords.Count-sides;
-            for(int k=1;k<sides-1;k++){Tri(k0,k0+k+1,k0+k);Tri(last,last+k,last+k+1);}
+            // Keep the planar chin cap separate from the rounded skin when
+            // RecalculateNormals runs. Both rims retain the same deformation.
+            int chinCap=coords.Count;
+            for(int k=0;k<sides;k++){
+                coords.Add(coords[k0+k]);
+                uv.Add(uv[k0+k]);
+                skin.Add(skin[k0+k]);
+            }
+            for(int k=1;k<sides-1;k++){
+                Tri(chinCap,chinCap+k+1,chinCap+k);
+                Tri(last,last+k,last+k+1);
+            }
             for(int s=-1;s<=1;s+=2){
                 // Monolid / double-lid variation. The iris and glints are
                 // animated with the existing blink so no eye parts stay open.

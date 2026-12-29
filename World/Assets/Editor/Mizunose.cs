@@ -289,7 +289,7 @@ public static class Mizunose {
    var g=Node(h.group,parent,V(h.pos));g.transform.rotation=Quaternion.Euler(0,h.yaw,0);var box=g.AddComponent<BoxCollider>();box.size=V(h.size);
   }
   for(int i=0;i<4;i++){
-   var o=Node("Valley limit",parent,Quaternion.Euler(0,90*i,0)*new Vector3(0,151,500.12f));
+   var o=Node("Valley limit",parent,Quaternion.Euler(0,90*i,0)*new Vector3(0,151,500.17f));
    o.transform.rotation=Quaternion.Euler(0,i*90,0);o.AddComponent<BoxCollider>().size=new Vector3(1001,404,.34f);
   }
  }
