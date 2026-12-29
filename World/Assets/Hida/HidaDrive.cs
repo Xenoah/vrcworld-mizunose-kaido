@@ -5,6 +5,28 @@ using VRC.SDKBase;
 public class HidaDrive : UdonSharpBehaviour {
  public Transform[] vehicles, tires, people;
  public Vector3[] road;
+ // Local unsynchronised ambience. v is the actual speed after braking,
+ // waiting at stops, the turning loop and the pedestrian checks.
+ public AudioSource[] engineLoops,tyreLoops;
+ private float[] lastAudioSpeed=new float[]{-1f,-1f,-1f};
+ private void ApplyMotorSound(int j){
+  if(engineLoops==null||tyreLoops==null||j>=engineLoops.Length||j>=tyreLoops.Length)return;
+  float speedNow=v[j];
+  if(speedNow==lastAudioSpeed[j])return;
+  AudioSource engine=engineLoops[j];
+  AudioSource tyre=tyreLoops[j];
+  if(engine==null||tyre==null)return;
+  lastAudioSpeed[j]=speedNow;
+  float run=Mathf.Clamp01(speedNow/(j==2?3.2f:4.04f));
+  float load=Mathf.Sqrt(run);
+  float idlePitch=j==0?.741f:j==1?.73f:.768f;
+  float cruisePitch=j==0?1.287f:j==1?1.19f:1.233f;
+  engine.pitch=Mathf.Lerp(idlePitch,cruisePitch,load);
+  engine.volume=Mathf.Lerp(j==0?.065f:j==1?.055f:.081f,j==0?.162f:j==1?.142f:.184f,load);
+  // The same surface is heard through three different vehicle bodies.
+  tyre.pitch=Mathf.Lerp(.619f,j==0?1.131f:j==1?1.222f:.957f,run);
+  tyre.volume=run*(j==0?.115f:j==1?.117f:.134f);
+ }
  private float[] z=new float[]{-139f,108f,241f};
  private float[] v=new float[]{2.6f,3.3f,1.9f};
  private int[] direction=new int[]{1,1,-1};
@@ -28,7 +50,11 @@ public class HidaDrive : UdonSharpBehaviour {
  // The highway path is 9 mm above the asphalt crown. Sample the same
  // transverse profile as valley.land instead of assuming a flat road.
  private float SurfaceY(Vector3 point){
-  Vector3 axis=At(point.z);
+  // The outer axle of the bus runs just past the last navigation
+  // sample during the north turn. Continue the final pavement slope.
+  float section=(point.z-road[0].z)*.5f;
+  int index=(int)Mathf.Clamp(section,0,road.Length-2);
+  Vector3 axis=road[index]+(road[index+1]-road[index])*(section-index);
   float run=Mathf.Min(Mathf.Abs(point.x-axis.x),3.23f);
   return axis.y-.009f-run*(.049f/3.23f);
  }
@@ -44,9 +70,9 @@ public class HidaDrive : UdonSharpBehaviour {
   float fr=SurfaceY(p+length+span);
   float rl=SurfaceY(p-length-span);
   float rr=SurfaceY(p-length+span);
-  // Fit pitch and roll to the contact rectangle. Tire faceting can lift a
-  // tread by radius*(1-cos(pi/20)); allow that much rubber compression.
-  float compression=radius*.01232f+.0012f;
+  // HidaMotors has a 60-sided tread. Its radial loss never exceeds
+  // 0.54 mm. A small constant preload prevents wheel-phase bobbing.
+  float compression=.00135f;
   p.y=(fl+fr+rl+rr)*.25f-compression;
   Vector3 nose=(fromNose+Vector3.up*((fl+fr-rl-rr)*.25f/axle)).normalized;
   Vector3 slope=across+Vector3.up*((fr+rr-fl-rl)*.25f/halfTrack);
@@ -65,6 +91,20 @@ public class HidaDrive : UdonSharpBehaviour {
    wheel.localPosition=local;
   }
  }
+#if UNITY_EDITOR && !COMPILER_UDONSHARP
+ // Use the actual first traffic frame for editor saves and pose export.
+ // Deliberately leave stop timers, detection and wheel phase untouched.
+ public void SeatPreview(){
+  for(int j=0;j<3;j++){
+   float d=j==0?-139f:j==1?108f:241f;
+   float sign=j==2?-1f:1f;
+   Vector3 f=(At(d+sign*2f)-At(d-sign*2f)).normalized;
+   Vector3 left=Vector3.Cross(f,Vector3.up).normalized;
+   Vector3 p=At(d)+left*(j==2?1.61f:1.73f)-Vector3.up*.017f;
+   SeatCar(j,p,f,j==2?.392f:j==0?.273f:.312f);
+  }
+ }
+#endif
  private void Update(){
   float dt=Mathf.Min(.08f,Time.deltaTime);
   if(Time.time>refresh){VRCPlayerApi.GetPlayers(nearby);refresh=Time.time+.8f;}
@@ -126,6 +166,7 @@ public class HidaDrive : UdonSharpBehaviour {
    // Metres at the contact patch, for the actual three wheel radii.
    float radius=j==2 ? .392f : j==0 ? .273f : .312f;
    SeatCar(j,p,f,radius);
+   ApplyMotorSound(j);
    float roll=travel*Mathf.Rad2Deg/radius;
    for(int k=0;k<4;k++){
     Transform wheel=tires[4*j+k];

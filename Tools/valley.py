@@ -97,6 +97,8 @@ def land():
      g.frame(fn(z+.5)+side+.4,Y(z+.5),z+.5)
      g.box('wood' if old else 'rock',0,-.012,0,1.16,.081,.99);g.hit(0,-.012,0,1.16,.081,1.0);g.frame(0,0,0)
    WaterwayV4.dress(g,old,fn,Y,side,b,e)
+   from BanksV5 import facing
+   facing(g,old,fn,Y,side,b,e)
    sound('rill',(fn(b+15)+side,Y(b+15),b+15),.37,23)
    g.finish()
  # Low speed reversing areas, chamfered approaches and a slab over the race.
@@ -142,8 +144,11 @@ def high():
  z=-104;start=road(z)
  def h(i):return grade(z)+.165+min(7.2,max(0,i-24)*.35)+min(265,max(0,i-61))*.315
  g=group('MountainWalk',0,1)
+ # Underlap the west shoulder, then ramp onto the original ridge walk.
+ def edge(j,q):
+  return (start-j,h(j)+(grade(q)+.061-h(j))*(1-t(3,5,j)),q)
  for i in range(2,335):
-  a=start-i;g.quad('earth',(a,h(i),z-1.64),(a-1,h(i+1),z-1.64),(a-1,h(i+1),z+1.64),(a,h(i),z+1.64))
+  g.quad('earth',edge(i,z-1.64),edge(i+1,z-1.64),edge(i+1,z+1.64),edge(i,z+1.64))
  g.finish();route('ridge',[(start-i,h(i),z) for i in range(2,335)])
  g=group('StepsAndWalls')
  for i in range(24,44):
@@ -172,13 +177,19 @@ def high():
  cam('09_Lookout',(x+4.52,y+1.77,z-9.66),(38,48,-348),52)
 def lakeside():
  g=group('QuayWalk',0,1);pts=[]
+ # Hide the quay trail under the south turnaround until it clears
+ # the swept tire path. Preserve all original pedestrian waypoints.
+ def lip(j):
+  _,py,pz=pts[j]
+  return py+(grade(pz)+.066-py)*(1-t(3,6,j))
  for i in range(89):
   z=-164-i;x=road(z)+.45*i;h=max(-2.45,landY(x,z)+.14)
   if i<=22:h=max(h,grade(z)+.15)
   if i>22:h=max(h,grade(-186)+.1-(i-22)*.132)
   pts.append((x,h,z))
   if i:
-   a,b,c=pts[-2];g.quad('board' if i>20 else 'earth',(a-1.65,b,c),(a+1.65,b,c),(x+1.65,h,z),(x-1.65,h,z))
+   a,_,c=pts[-2];b=lip(i-1);y=lip(i)
+   g.quad('board' if i>20 else 'earth',(a-1.65,b,c),(a+1.65,b,c),(x+1.65,y,z),(x-1.65,y,z))
  g.finish();route('pier',pts[:-1]);g=group('Quay')
  for x,h,z in pts[19::4]:
   for s in (-1,1):

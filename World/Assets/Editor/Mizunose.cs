@@ -43,9 +43,9 @@ public static class Mizunose {
   if(sh==null)throw new InvalidOperationException("Missing Kagami asphalt adaptation");
   asphalt=AssetDatabase.LoadAssetAtPath<Material>(path);
   if(!asphalt){asphalt=new Material(sh);AssetDatabase.CreateAsset(asphalt,path);}
-  asphalt.shader=sh;asphalt.SetTexture("_MainTex",AssetDatabase.LoadAssetAtPath<Texture>("Assets/Hida/Maps/asphalt.png"));
-  asphalt.SetTexture("_BumpMap",AssetDatabase.LoadAssetAtPath<Texture>("Assets/Hida/Maps/asphalt_n.png"));
-  if(asphalt.HasProperty("_ARH"))asphalt.SetTexture("_ARH",AssetDatabase.LoadAssetAtPath<Texture>("Assets/Hida/Maps/asphalt_arh.png"));
+  asphalt.shader=sh;asphalt.SetTexture("_MainTex",HidaMapFiles.Load("asphalt"));
+  asphalt.SetTexture("_BumpMap",HidaMapFiles.Load("asphalt_n"));
+  if(asphalt.HasProperty("_ARH"))asphalt.SetTexture("_ARH",HidaMapFiles.Load("asphalt_arh"));
   asphalt.SetFloat("_MicroRelief",1);EditorUtility.SetDirty(asphalt);return asphalt;
  }
  // Only decorative districts opt into extra distance LODs. Keep the
@@ -122,7 +122,12 @@ public static class Mizunose {
   float size=Mathf.Max(bounds.size.x,Mathf.Max(bounds.size.y,bounds.size.z));
   float ratio=size/(2f*Mathf.Tan(.5f*DetailFov*Mathf.Deg2Rad)*(distance+bounds.extents.magnitude));
   var group=full.gameObject.AddComponent<LODGroup>();
-  var close=new LOD(Mathf.Clamp(ratio,.0001f,.95f),new Renderer[]{full});
+  var n=full.gameObject.name;
+  float threshold=Mathf.Clamp(ratio,.0001f,.95f);
+  if(n.StartsWith("Street_Fronts_")||n.StartsWith("Verge_")||n.StartsWith("Edo_Gardens_")||n.StartsWith("Hamlet_"))
+   threshold=Mathf.Min(.89f,threshold*1.72f);
+  else if(far && n.StartsWith("Woods_"))threshold=Mathf.Min(.87f,threshold*1.45f);
+  var close=new LOD(threshold,new Renderer[]{full});
   if(far)group.SetLODs(new[]{close,new LOD(0f,new Renderer[]{far})});
   else group.SetLODs(new[]{close});
   group.localReferencePoint=bounds.center;group.size=size;
@@ -233,7 +238,26 @@ public static class Mizunose {
     mesh.SetVertices(pos);mesh.SetUVs(0,uv);mesh.SetColors(colors);mesh.subMeshCount=groups.Count;
     int index=0;var materials=new List<Material>();
     foreach(var e in groups){mesh.SetTriangles(e.Value,index++,false);materials.Add(e.Key);}
-    mesh.RecalculateBounds();mesh.RecalculateNormals();mesh.RecalculateTangents();
+    mesh.RecalculateBounds();mesh.RecalculateNormals();
+    if(region=="Stall" && tier==0){
+     // ProduceV5 emits two 21-bit payloads in a tiny, otherwise unused UV
+     // rectangle on the untextured Solid batch. Leave all hard props alone.
+     var normals=mesh.normals;
+     bool touched=false;
+     for(int j=0;j<uv.Count;j++){
+      float a=128f*uv[j].x,b=256f*uv[j].y;
+      if(a<1f||a>=1.25f||b<1f||b>=1.25f)continue;
+      int n0=(int)((a-1f)*8388608f),rgb=(int)((b-1f)*8388608f);
+      Vector3 f=normals[j],v=pos[j];
+      if(n0!=0)normals[j]=new Vector3((n0>>14)-64,((n0>>7)&127)-64,(n0&127)-64).normalized;
+      colors[j]=new Color32((byte)((rgb>>14)*2),(byte)(((rgb>>7)&127)*2),(byte)((rgb&127)*2),255);
+      uv[j]=(Mathf.Abs(f.y)>.56f ? new Vector2(v.x,v.z) : Mathf.Abs(f.z)>Mathf.Abs(f.x)
+              ? new Vector2(v.x,v.y) : new Vector2(v.z,v.y))*.5f;
+      touched=true;
+     }
+     if(touched){mesh.normals=normals;mesh.SetColors(colors);mesh.SetUVs(0,uv);}
+    }
+    mesh.RecalculateTangents();
     HidaOcclusion.Bake(name,mesh);
     if(fresh)AssetDatabase.CreateAsset(mesh,path);else EditorUtility.SetDirty(mesh);
     g.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -254,7 +278,7 @@ public static class Mizunose {
   }
   foreach(var e in tiers){
    var group=containers["node"+e.Key].gameObject.AddComponent<LODGroup>();bool close=e.Key.StartsWith("Interior"),stall=e.Key.StartsWith("Stall");
-   var sizes=close?new[]{.32f,.154f}:stall?new[]{.115f,.041f,.009f}:new[]{.215f,.069f,.011f};
+   var sizes=close?new[]{.752f,.33f}:stall?new[]{.252f,.078f,.012f}:e.Value.Count==3?new[]{.321f,.114f,.014f}:new[]{.215f,.069f,.011f};
    group.SetLODs(e.Value.Select((v,i)=>new LOD(sizes[i],new Renderer[]{v})).ToArray());group.RecalculateBounds();
   }
   Debug.Log($"MIZUNOSE {count} mesh batches / {tris} triangles across all detail levels / {tiers.Count+decorationGroups} LOD groups");
@@ -286,7 +310,7 @@ public static class Mizunose {
   }
   Places(root,plan);
  }
- static void AmbientSource(Transform parent,string clip,Vector3 where,float amount,float radius,float near,float width){
+ static AudioSource AmbientSource(Transform parent,string clip,Vector3 where,float amount,float radius,float near,float width){
   var g=Node("Sound | "+clip,parent,where);
   var a=g.AddComponent<AudioSource>();
   a.clip=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Hida/Sounds/"+clip+".wav");
@@ -301,6 +325,15 @@ public static class Mizunose {
   sdk.EnableSpatialization=true;sdk.UseAudioSourceVolumeCurve=true;
   sdk.Near=near;sdk.Far=radius;sdk.Gain=0f;sdk.VolumetricRadius=width;
   EditorUtility.SetDirty(a);EditorUtility.SetDirty(sdk);
+  return a;
+ }
+ static AudioSource LocalLoop(Transform anchor,string clip,Vector3 offset,float volume,float far,float width,int priority){
+  var a=AmbientSource(anchor,clip,anchor.TransformPoint(offset),volume,far,1.55f,width);
+  // The animated bones and wheel suspension already determine positions.
+  // Do not introduce the place-dependent detune used on distant ambience.
+  a.pitch=1f;a.priority=priority;
+  EditorUtility.SetDirty(a);
+  return a;
  }
  static void Places(Transform root,Plan plan){
   Transform day=HidaSkyRig.Day.transform,night=HidaSkyRig.Night.transform;
@@ -337,17 +370,33 @@ public static class Mizunose {
  }
  static void Life(Transform parent,Plan plan){
   HidaWalkers.Place(parent,plan.Path("modern"),plan.Path("edo"));HidaHorse.Place(parent,plan.Path("edo"));
+  // Keep only this pack train's world transform up to date when off camera,
+  // so a stalled, invisible Uma transform cannot leave a sound behind.
+  Transform horse=parent.Find("Kaido - packhorse and groom/Uma");
+  if(!horse)throw new InvalidOperationException("Missing packhorse transform");
+  var gait=horse.parent.GetComponent<Animator>();
+  if(!gait||!gait.runtimeAnimatorController)throw new InvalidOperationException("Missing packhorse stride");
+  gait.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+  EditorUtility.SetDirty(gait);
+  LocalLoop(horse,"kaido_hooves",new Vector3(0,.34f,-.02f),.216f,10.8f,.48f,142);
   HidaWalkers.PlaceShops(parent,plan);HidaWalkers.PlaceVendors(parent,plan);
   var traffic=Node("Local service",parent).AddUdonSharpComponent<HidaDrive>();
   traffic.road=plan.Path("highway");traffic.vehicles=new Transform[3];traffic.tires=new Transform[12];
+  traffic.engineLoops=new AudioSource[3];traffic.tyreLoops=new AudioSource[3];
   traffic.people=parent.GetComponentsInChildren<Animator>().Where(x=>x.name.StartsWith("Market_")).Select(x=>x.transform.Find("Road")).Where(x=>x).ToArray();
   for(int j=0;j<3;j++){
    var vehicle=HidaMotors.Create(parent,j);traffic.vehicles[j]=vehicle;
    for(int k=0;k<4;k++)traffic.tires[j*4+k]=vehicle.Find("Tire"+k);
    int a=new[]{13,137,203}[j];Vector3 f=(traffic.road[a+1]-traffic.road[a-1]).normalized*(j==2?-1:1);
    vehicle.SetPositionAndRotation(traffic.road[a]+Vector3.Cross(f,Vector3.up)*1.65f,Quaternion.LookRotation(f));
+   string motor=j==0?"kei_engine":j==1?"saloon_engine":"bus_engine";
+   Vector3 engine=j==0?new Vector3(0,.48f,.62f):j==1?new Vector3(0,.53f,1.31f):new Vector3(0,.61f,-2.07f);
+   float reach=j==0?12.6f:j==1?11.6f:15.2f;
+   traffic.engineLoops[j]=LocalLoop(vehicle,motor,engine,0f,reach,.66f,153);
+   traffic.tyreLoops[j]=LocalLoop(vehicle,"road_tyre",new Vector3(0,.17f,0),0f,reach-1.6f,j==2?1.04f:.79f,168);
   }
   UdonSharpEditorUtility.CopyProxyToUdon(traffic);
+  traffic.SeatPreview();
  }
  [MenuItem("Mizunose/2. Generate playable scene")]
  public static void Generate(){

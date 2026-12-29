@@ -77,6 +77,8 @@ def build(group, samples, landY):
             rows.append([_slope(start[i],end[i],k/count,i,j) for i in range(N)])
         rows.append(end)
         crests.add(len(rows)-1)
+    from BanksV5 import headwater
+    headwater(group,rows,rim)
     light = [[_light(rows,k,i) for i in range(N)] for k in range(len(rows))]
     slope, ridge = group('Distant_Hida_slopes'), group('Distant_Hida_ridges')
     # For the perimeter zipper preserve the same winding as a terrain quad.

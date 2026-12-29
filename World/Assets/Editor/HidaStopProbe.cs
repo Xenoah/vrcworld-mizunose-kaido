@@ -24,7 +24,7 @@ public static class HidaStopProbe {
   try{
    c.targetTexture=rt;c.Render();RenderTexture.active=rt;
    t.ReadPixels(new Rect(0,0,1280,720),0,0);t.Apply();
-   var outDir=Path.Combine(Mizunose.Root,"Shots","Play04");Directory.CreateDirectory(outDir);
+   var outDir=Path.Combine(Mizunose.Root,"Shots","Play05");Directory.CreateDirectory(outDir);
    File.WriteAllBytes(Path.Combine(outDir,"ClientSim_"+name+".png"),t.EncodeToPNG());
   }finally{c.targetTexture=null;RenderTexture.active=prevRT;RenderTexture.ReleaseTemporary(rt);
    UnityEngine.Object.Destroy(t);UnityEngine.Object.Destroy(c.gameObject);}
@@ -44,13 +44,13 @@ public static class HidaStopProbe {
  }
  static bool End(VRCPlayerApi p,string reason){
   p.TeleportTo(start,home);state=3;
-  Result=reason;
+  HidaAxleProbe.Save();Result=reason;
   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-bus.csv"),rows.ToString());
   Debug.Log("MIZUNOSE ClientSim yield test "+(reason??"passed")+" min clearance m "+best+" stationary seconds "+slow);
   return true;
  }
  public static bool Tick(VRCPlayerApi p){
-  if(state==0){Place(p);return false;}
+  HidaAxleProbe.Record();if(state==0){Place(p);return false;}
   if(state==3)return true;
   float now=Time.time,delta=now-prevTime;
   if(delta<.001f)return false;

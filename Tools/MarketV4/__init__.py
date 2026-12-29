@@ -5,6 +5,7 @@ material keys, extra objects, collision shapes or global RNG state.
 """
 from math import cos, sin, tau
 from random import Random
+import ProduceV5
 
 
 def _sheet(g, mat, a, b, c, d):
@@ -180,14 +181,7 @@ def _basket(g,x,y,z,menu,rng):
             a = i*tau/5
             u, v = x+.103*cos(a), z+.099*sin(a)
             h = rng.uniform(.054,.079)
-            if menu == 3:
-                g.cyl('cloth',u,y+.218,v,.019,.068,5)
-                g.ell('brown',u,y+.254,v,.057,h*.41,.057,6)
-                continue
-            g.ell(mat if i or menu not in (0,2,6) else 'tomato',
-                  u,y+.184+h,v,.058,h,.058,6)
-            _leaf(g, 'green' if i%2 else 'leaves',(u,y+.18+2*h,v),
-                  (u+.046*cos(a),y+.204+2*h,v+.031*sin(a)),.012)
+            ProduceV5.basket(g,menu,u,y+.184,v,h)
 
 
 def _reserve(g,menu,rng,variant):
@@ -261,8 +255,7 @@ def _string(g,menu,x,y,z,rng,j):
         for i in range(4):
             v = tie-.035-i*.059
             u = x+.008*(-1 if i%2 else 1)
-            g.ell('brown' if i != 2 else 'bamboo',u,v,z,.057,.024,.053,6)
-            g.cyl('cloth',u,v-.024,z,.013,.027,5)
+            ProduceV5.dried(g,u,v,z,i)
     elif menu == 4:
         # Long handles with oval, shallow blades, tied in alternating woods.
         wood = 'cedar' if j%2 else 'wood'
@@ -275,8 +268,7 @@ def _string(g,menu,x,y,z,rng,j):
             u = x+side*.039
             v = tie-.112+.011*side
             g.beam('green',(x,tie,z),(u,v+.041,z),.008)
-            _round(g,('radish','red','red'),u,v,z,.044,
-                   ((-.31,.74),(.36,.86)),6)
+            ProduceV5.hanging(g,u,v,z)
             _leaf(g,'green' if side == -1 else 'leaves',(x,tie,z),
                   (u+side*.037,v-.035,z+.012),.024)
             g.beam('radish',(u,v-.038,z),(u+side*.01,v-.079,z),.003)

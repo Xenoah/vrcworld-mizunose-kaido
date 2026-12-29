@@ -25,6 +25,7 @@ public static class HidaFootage {
  static Vector3 camBus,camHorse;
  static AudioSource[] layers;
  static Transform bus,horse;
+ static Animator gait;
  static UdonBehaviour timeSwitch;
  static GameObject festival;
  static Mizunose.Plan plan;
@@ -34,7 +35,7 @@ public static class HidaFootage {
  static string V(Vector3 v)=>FormattableString.Invariant($"{v.x:F5},{v.y:F5},{v.z:F5}");
  static Vector3 Flat(Vector3 v){v.y=0;return v.normalized;}
  static void Init(){
-  frames=Path.Combine(Mizunose.Root,"RenderCache","Film04");
+  frames=Path.Combine(Mizunose.Root,"RenderCache","Film05");
   Directory.CreateDirectory(frames);
   foreach(var line in File.ReadLines(Path.Combine(Mizunose.Root,"Reports","Unity-trace.csv")).Skip(1)){
    if(!line.StartsWith("modern,")&&!line.StartsWith("entry_soba84,")&&!line.StartsWith("pier,"))continue;
@@ -56,9 +57,14 @@ public static class HidaFootage {
   festival=timeSwitch.GetProgramVariable("festival") as GameObject;
   layers=Object.FindObjectsOfType<AudioSource>(true).Where(s=>s.clip&&s.name.StartsWith("Sound | ")).OrderBy(s=>s.name).ThenBy(s=>s.transform.position.z).ToArray();
   if(layers.Length<58)throw new Exception("Unexpected spatial clip count: "+layers.Length);
+  gait=horse.parent.GetComponent<Animator>();
+  if(!gait||gait.layerCount<2)throw new InvalidOperationException("Horse gait unavailable");
+  foreach(string name in new[]{"kei_engine","saloon_engine","bus_engine","road_tyre","kaido_hooves"})
+   if(layers.Count(s=>s.clip.name==name)!=(name=="road_tyre"?3:1))
+    throw new InvalidOperationException("Missing or duplicated local sound "+name);
   audio=new StreamWriter(Path.Combine(Mizunose.Root,"Reports","Unity-film-audio.csv"),false,new UTF8Encoding(false));
   poses=new StreamWriter(Path.Combine(Mizunose.Root,"Reports","Unity-film-frames.csv"),false,new UTF8Encoding(false));
-  audio.WriteLine("frame,cut,id,clip,volume,pitch,x,y,z,near,far,pan,distance");
+  audio.WriteLine("frame,cut,id,clip,volume,pitch,x,y,z,near,far,pan,distance,gait_cycles");
   poses.WriteLine("frame,cut,time,sourceFrame,eyeX,eyeY,eyeZ,targetX,targetY,targetZ,busZ,horseZ,night,routeIndex");
   Debug.Log("MIZUNOSE film audio and cameras initialized");
  }
@@ -68,7 +74,8 @@ public static class HidaFootage {
    var loc=a.transform.position;Vector3 d=loc-p;float r=d.magnitude;
    if(r>=a.maxDistance)continue;
    float pan=Vector3.Dot(c.transform.right,d.normalized);
-   audio.WriteLine(FormattableString.Invariant($"{i},{cut},{k},{a.clip.name},{a.volume:F4},{a.pitch:F5},{V(loc)},{a.minDistance:F4},{a.maxDistance:F4},{pan:F4},{r:F4}"));
+   float cycles=a.clip.name=="kaido_hooves"?gait.GetCurrentAnimatorStateInfo(1).normalizedTime:-1f;
+   audio.WriteLine(FormattableString.Invariant($"{i},{cut},{k},{a.clip.name},{a.volume:F4},{a.pitch:F5},{V(loc)},{a.minDistance:F4},{a.maxDistance:F4},{pan:F4},{r:F4},{cycles:F6}"));
   }
  }
  public static bool Record(){

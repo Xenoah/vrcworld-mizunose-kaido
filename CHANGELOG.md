@@ -11,3 +11,4 @@
 | [v0.2.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.2.0) | `012ac2455912991fc4363ea62d8dd223cb1e530b` | 第2版の改良を引き継ぎ、707個のメッシュを25個の専用ファイルに格納。対応するインポーターを同梱。 |
 | [v0.3.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.3.0) | `56dcf5ce29502fe09cf2ade0bac1a4a453d4eb62` | 人物リグの修正、水辺と湖の反射、店舗、路上の交通を更新。 |
 | [v0.4.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.4.0) | `83ca4eec475368e70e39e0c45f61219d8ba45a94` | 8軒の店主と6区画の露店商を追加。谷を上がる灯籠、店内と散策経路を調整。 |
+| [v0.5.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.5.0) | `4cd64c8b1465914776219504070c463458ed5816` | 調度品、人物、反射、植生、道標を改修し、舗装と歩行経路を検査。39点の画像をミップ付きBC7で格納。 |

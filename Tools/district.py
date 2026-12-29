@@ -1,5 +1,5 @@
 from valley import *
-import houses,market,interiors,ThatchV2,StoreV2,FrontV3
+import houses,market,RoomsV5,ThatchV2,FrontV3
 def town():
  def building(i,z,side,kind,w,d,old=False,extra=0):
   fn=edo if old else road
@@ -17,7 +17,7 @@ def town():
     g.box('stone',0,.013,-1.1,2.25,.10,2.23);g.hit(0,.013,-1.1,2.25,.10,2.23)
     for tier in range(2):
      obj=group('Interior_'+kind+str(i),tier,2).frame(x,y,z,yaw)
-     interiors.interior(obj,i,kind);StoreV2.dress(obj,i,kind);FrontV3.dress(obj,i,kind);obj.finish()
+     RoomsV5.furnish(obj,i,kind);FrontV3.dress(obj,i,kind);obj.finish()
     for a in (-2.55,2.55):
      for b in (2.4,5.95,9.45):lamp(g.p(a,2.35,b),4.6,1.16)
     cam('Store_'+kind+str(i),g.p(-.18,1.67,1.1),g.p(.93,1.28,6.8),73)
@@ -123,9 +123,12 @@ def upper_lane():
  for z in (0,84):
   g=group('Alley_'+str(z),0,1)
   def pos(a):return road(z)-a,grade(z)+.15+min(7.2,max(0,a-24)*.35),z
+  # Tuck each alley beneath the crowned road before rising at the verge.
+  def verge(j,q):
+   x,y,_=pos(j)
+   return (x,y+(grade(q)+.061-y)*(1-t(4,6,j)),q)
   for i in range(2,52):
-   x,y,_=pos(i);h=pos(i+1)[1]
-   g.quad('rock' if 24<=i<=44 else 'earth',(x,y,z-1.19),(x-1,h,z-1.19),(x-1,h,z+1.19),(x,y,z+1.19))
+   g.quad('rock' if 24<=i<=44 else 'earth',verge(i,z-1.19),verge(i+1,z-1.19),verge(i+1,z+1.19),verge(i,z+1.19))
   g.finish();route('alley_'+str(z),[pos(i) for i in range(2,53)])
   g=group('GardenWall_'+str(z))
   for i in range(22,48):
@@ -151,9 +154,12 @@ if __name__=='__main__':
   import streetscape
   streetscape.dress(S,road,grade,edo)
  upper_lane()
- import wayfinding,edogardens,gardens
- wayfinding.place()
+ import edogardens,gardens
+ import Signs05
+ Signs05.place(S,road,grade,slope,edo)
  edogardens.dress(S,edo,grade)
  gardens.dress(S,road,grade,landY,river,edo)
+ from SummitV5 import dress as dress_summit
+ dress_summit(S,road,landY)
  S.save()
 

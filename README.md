@@ -1,6 +1,6 @@
 # 水ノ瀬街道　Mizunose Kaido
 
-**v0.4.0**　·　Windows PC　·　Unity 2022.3.22f1　·　VRChat Worlds 3.10.7
+**v0.5.0**　·　Windows PC　·　Unity 2022.3.22f1　·　VRChat Worlds 3.10.7
 
 ![朝市の街道を歩く視点](Preview/Morning.png)
 
@@ -8,15 +8,15 @@
 
 ## ダウンロード
 
-| [この版のリリース](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.4.0) | サイズ |
+| [この版のリリース](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.5.0) | サイズ |
 |---|---:|
-| [Mizunose-Unity-v0.4.0.zip](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/download/v0.4.0/Mizunose-Unity-v0.4.0.zip) | 305.29 MB |
+| [Mizunose-Unity-v0.5.0.zip](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/download/v0.5.0/Mizunose-Unity-v0.5.0.zip) | 231.00 MB |
 
-8軒の店主と6区画の露店商を追加。谷を上がる灯籠、店内と散策経路を調整。
+調度品、人物、反射、植生、道標を改修し、舗装と歩行経路を検査。39点の画像をミップ付きBC7で格納。
 
 ## はじめに
 
-1. **Mizunose-Unity-v0.4.0.zip** を新規フォルダに丸ごと展開します。Unity本体とSDKを別途用意してください。
+1. **Mizunose-Unity-v0.5.0.zip** を新規フォルダに丸ごと展開します。Unity本体とSDKを別途用意してください。
 2. VRChat Creator Companion から **World** を既存プロジェクトとして追加し、Base と Worlds の **3.10.7** を復元します。
 3. Unity **2022.3.22f1** で World を開き、初回インポートが完了したら **Assets/Hida/Mizunose.unity** を開きます。
 4. ClientSim を有効にして Play。キーボードとマウスで散策できます。SDKが見つからない場合はシーンを上書きせず、依存関係を確認してください。

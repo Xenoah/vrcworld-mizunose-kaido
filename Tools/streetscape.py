@@ -322,11 +322,11 @@ def _cover(g,road,grade,z):
         pz=z+math.sin(a)*rad
         return (road(pz)+dx,grade(pz)+.121+.049*dx/3.23+h,pz)
     for i in range(24):
-        g.quad('black',pt(i,.353,.009),pt(i,.307,.009),pt(i+1,.307,.009),pt(i+1,.353,.009))
-        g.quad('tin',pt(i,.307,.008),pt(i,.283,.008),pt(i+1,.283,.008),pt(i+1,.307,.008))
-        g.quad('black',pt(i,.283,.008),pt(i,0,.008),pt(i+1,.283,.008),pt(i+1,.283,.008))
+        g.quad('black',pt(i,.353,.0015),pt(i,.307,.0015),pt(i+1,.307,.0015),pt(i+1,.353,.0015))
+        g.quad('tin',pt(i,.307,.0009),pt(i,.283,.0009),pt(i+1,.283,.0009),pt(i+1,.307,.0009))
+        g.quad('black',pt(i,.283,.0009),pt(i,0,.0009),pt(i+1,.283,.0009),pt(i+1,.283,.0009))
         if i%2==0:
-            g.quad('tin',pt(i,.245,.01),pt(i,.121,.01),pt(i+1,.121,.01),pt(i+1,.245,.01))
+            g.quad('tin',pt(i,.245,.0021),pt(i,.121,.0021),pt(i+1,.121,.0021),pt(i+1,.245,.0021))
 
 
 def dress(S,road,grade,edo):

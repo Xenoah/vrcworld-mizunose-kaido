@@ -100,7 +100,8 @@ Shader "Hida/Moving water"
                 half swell=sin(phase)*(1-smoothstep(.43,2.69,fwidth(phase)));
                 half ruffle=sin(ripple)*(1-smoothstep(.43,2.69,fwidth(ripple)));
                 gradient+=heading*.094*swell+float2(.571,.821)*.049*ruffle;
-                gradient*=lerp(.64,1.13,smoothstep(.142,.791,broad.r));
+                float windGain=lerp(.64,1.13,smoothstep(.142,.791,broad.r));
+                gradient*=windGain;
                 atten*=lerp(.42,1.0,smoothstep(.26,7.2,shoreMetres))*(1-.22*shade);
                 #endif
                 float3 n=normalize(float3(gradient.x*_Wave*atten,1,gradient.y*_Wave*atten));
@@ -138,24 +139,74 @@ Shader "Hida/Moving water"
                 half3 hills=lerp(half3(.068,.112,.086),half3(.004,.008,.017),_Night);
                 half3 crest=lerp(half3(.228,.298,.334),half3(.009,.014,.030),_Night);
                 half3 trees=lerp(half3(.024,.052,.032),half3(.0018,.0044,.009),_Night);
-                half3 silhouette=lerp(hills,crest,air)*lerp(.83,1.13,broad.r);
+                // Reflection detail is for observers at the water's edge. Fade
+                // out above the lake, before the separate cloud-sea layer.
+                half lowEye=1-smoothstep(6.0,23.0,abs(v.y)*distanceToEye);
+                half localView=lowEye*(1-smoothstep(40.0,96.0,distanceToEye));
+                // Air in the reflected valley grows lighter toward the actual
+                // crest. The opposite bank remains distinct in morning haze.
+                half rise=saturate(ray.y/max(.075,ridge));
+                half slopeAir=lerp(air,1,.18*lowEye*rise*rise);
+                half3 silhouette=lerp(hills,crest,slopeAir)*lerp(.83,1.13,broad.r);
                 mirror=lerp(silhouette,mirror,visibility);
                 mirror=lerp(mirror,trees*(.71+.46*a.r),foliage);
                 visibility*=1-foliage;
+                half mist=.035*lowEye*(1-_Night)*smoothstep(.20,.86,fresnel);
+                mirror=lerp(mirror,half3(.443,.535,.586),mist*(1-.55*foliage));
                 #endif
                 // Direction-space derivatives filter the reflected star atlas.
                 // A fixed mip flickers on moving ripples and the distant shore.
                 half star=0;
+                #if defined(HIDA_LAKE_RIDGES)
+                // Keep the swell and the broad wind, filtering only the two
+                // micro-slope octaves for the subpixel stellar highlights.
+                // Compute screen derivatives after filtering, before branching.
+                float3 starRay=ray;
+                UNITY_BRANCH if(_Night*localView>.001) {
+                    float2 microSlope=((.5-a.gb)-tilt*.617)*windGain;
+                    float2 starSlope=(gradient-.72*localView*microSlope)*_Wave*atten;
+                    starRay=reflect(-v,normalize(float3(starSlope.x,1,starSlope.y)));
+                }
+                float2 skyUv=.5+.487*starRay.xz*rsqrt(1+max(0,starRay.y));
+                #else
                 float2 skyUv=.5+.487*ray.xz*rsqrt(1+max(0,ray.y));
+                #endif
                 float2 du=ddx(skyUv),dv=ddy(skyUv);
                 UNITY_BRANCH if(_Night*_Lake>.001) {
                     half pin=tex2Dgrad(_Stars,skyUv,du,dv).r;
+                    #if defined(HIDA_LAKE_RIDGES)
+                    half shoulder=.98/(1+1.3*pin+2.5*max(0,pin-.15));
+                    pin*=lerp(1.0,shoulder,localView);
+                    #endif
                     star=pin*smoothstep(.015,.21,ray.y)*_Night*_Lake*visibility;
                 }
                 float sun=max(0,1-dot(normalize(_SunDir.xyz),ray));
                 float moon=max(0,1-dot(normalize(_MoonDir.xyz),ray));
                 half3 glitter=lerp(half3(1.45,1.19,.752)*(exp2(-1030*sun)+.21*exp2(-115*sun)),
                     half3(.291,.362,.516)*(exp2(-979*moon)+.168*exp2(-136*moon)),_Night);
+                #if defined(HIDA_LAKE_RIDGES)
+                // Both projected wind bands and their phase follow HidaSky.
+                // Use explicit gradients before testing the baked horizon so
+                // slopes, trees and high lookouts can skip both texture reads.
+                float2 drift=float2(.00102,-.00039)*t;
+                float2 cloudUV=ray.xz*(.157/(.117+max(0,ray.y)))+drift;
+                float2 dx=ddx(cloudUV),dy=ddy(cloudUV);
+                UNITY_BRANCH if(localView*visibility>.001) {
+                    half co=tex2Dgrad(_Weather,cloudUV,dx,dy).r;
+                    half fine=tex2Dgrad(_Weather,cloudUV*2.83-drift*.66,dx*2.83,dy*2.83).r;
+                    // HidaSkyRig: _CloudCover is 0.463 by day and 0.234 at night.
+                    half density=.779*co+.221*fine+.51*(lerp(.463,.234,_Night)-.5);
+                    half cloud=smoothstep(.408,.61,density)*smoothstep(.009,.29,ray.y);
+                    half veil=cloud*lerp(.953,.73,_Night)*localView;
+                    half3 halo=lerp(half3(.133,.108,.074)*exp2(-8*sun),
+                                    half3(.031,.042,.071)*exp2(-18*moon),_Night);
+                    half3 vapor=lerp(half3(.650,.714,.751),half3(.027,.036,.060),_Night);
+                    half3 reflectedSky=lerp(mirror+halo,vapor+halo*.52,cloud*lerp(.57,.46,_Night));
+                    mirror=lerp(mirror,reflectedSky,visibility*localView);
+                    star*=1-veil;
+                    glitter*=1-.67*veil;
+                }
+                #endif
                 half3 deep=lerp(half3(.026,.103,.108),half3(.014,.074,.091),_Lake);
                 half3 body=deep*(.763+.531*broad.r);
                 body=lerp(body,half3(.002,.009,.015),_Night);

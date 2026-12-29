@@ -22,7 +22,7 @@ public static class HidaLens {
   var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
   var before=RenderTexture.active;
   c.targetTexture=rt;
-  string path=Path.Combine(Mizunose.Root,"Shots","Close04");
+  string path=Path.Combine(Mizunose.Root,"Shots","Close05");
   Directory.CreateDirectory(path);
   var report=new StringBuilder("name,eyeX,eyeY,eyeZ,targetX,targetY,targetZ,fov,night\n");
   var sw=Object.FindObjectOfType<HidaLight>();
@@ -31,7 +31,7 @@ public static class HidaLens {
    c.transform.position=p;c.transform.LookAt(t);c.fieldOfView=fov;
    c.Render();c.Render();RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
    RenderTexture.active=before;
-   File.WriteAllBytes(Path.Combine(path,"Close04_"+name+".png"),image.EncodeToPNG());
+   File.WriteAllBytes(Path.Combine(path,"Close05_"+name+".png"),image.EncodeToPNG());
    report.AppendLine(FormattableString.Invariant($"{name},{F(p)},{F(t)},{fov},{night}"));
   }
   try{
@@ -62,7 +62,7 @@ public static class HidaLens {
     bool open=label=="Hida Morning Sellers";
     foreach(Transform person in merchants.transform){
       var p=person.position;var f=Horizontal(person.forward);var side=Vector3.Cross(U,f);
-      Shot(person.name,p+U*1.52f+f*(open?2.86f:2.04f)+side*(open?.52f:.39f),p+U*(open?1.03f:1.24f),open?44:49);
+      Shot(person.name,p+U*1.52f+f*(open?2.86f:2.04f)+side*(open?.52f:person.name=="Host_inn88"?-.85f:.39f),p+U*(open?1.03f:1.24f),open?44:49);
     }
    }
    var st=plan.Path("modern").OrderBy(a=>Mathf.Abs(a.z+56)).First();
@@ -85,7 +85,7 @@ public static class HidaLens {
    if(sw&&sw.festival.activeSelf)sw.Interact();
    RenderTexture.active=before;c.targetTexture=null;RenderTexture.ReleaseTemporary(rt);
    Object.DestroyImmediate(image);Object.DestroyImmediate(g);
-   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close04.csv"),report.ToString());
+   File.WriteAllText(Path.Combine(Mizunose.Root,"Reports","Unity-close05.csv"),report.ToString());
   }
  }
 }

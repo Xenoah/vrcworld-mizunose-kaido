@@ -27,7 +27,7 @@ public static class HidaPoseExport
     }
 
     static void Require(bool condition,string message) {
-        if(!condition) throw new InvalidDataException("People04: "+message);
+        if(!condition) throw new InvalidDataException("People05: "+message);
     }
 
     static Transform Need(Transform parent,string name) {
@@ -231,7 +231,7 @@ public static class HidaPoseExport
         var maps=new Dictionary<Material,Surface>();
         int vertices=0,triangles=0;
         var dir=Path.GetFullPath(Path.Combine(Application.dataPath,"..","..","Source"));
-        var target=Path.Combine(dir,"People04.bin.gz");
+        var target=Path.Combine(dir,"People05.bin.gz");
         Require(Directory.Exists(dir),"Source directory missing");
         string temp=target+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
@@ -259,7 +259,7 @@ public static class HidaPoseExport
             Require(bytes>100,"empty GZip stream");
             if(File.Exists(target)) File.Replace(temp,target,null);
             else File.Move(temp,target);
-            Debug.Log($"People04: {items.Count} renderers, {vertices} verts, {triangles} tris, {bytes} bytes. {target}");
+            Debug.Log($"People05: {items.Count} renderers, {vertices} verts, {triangles} tris, {bytes} bytes. {target}");
         } finally {
             if(File.Exists(temp)) File.Delete(temp);
         }
@@ -267,7 +267,7 @@ public static class HidaPoseExport
 
     public static void Run() {
         if(EditorApplication.isPlayingOrWillChangePlaymode)
-            throw new InvalidOperationException("People04 needs Edit Mode.");
+            throw new InvalidOperationException("People05 needs Edit Mode.");
         Scene scene=SceneManager.GetSceneByPath(ScenePath);
         bool own=!scene.IsValid() || !scene.isLoaded;
         if(own) scene=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Additive);

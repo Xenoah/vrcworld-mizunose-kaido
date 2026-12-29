@@ -37,7 +37,7 @@ public static partial class HidaWalkers
         void VendorCap(Shop s,bool near)
         {
             int hat=index==5?0xb88d53:index==7?0xe6d8b6:index==4?0x415160:s.coat;
-            int n=near?12:7;
+            int n=near?20:7;
             void Hat(int color,params Ring[] rings)=>Loft(head,color,Vector3.zero,Quaternion.identity,n,rings);
             if(index==5){
                 // Sun-faded straw hat and narrow cotton hat band.
@@ -79,35 +79,12 @@ public static partial class HidaWalkers
             bool senior=index==1||index==4;
             int skinTone=s.skin;
             int hair=s.hair,brow=Mix(hair,0x4a362e,senior?54:19);
-            float jaw=.062f+.003f*((index+2)%5);
             float cheek=.081f+.002f*(index%4);
-            float eye=.0295f+.00125f*(index%5);
-            float nose=.012f+.0012f*(index%3);
-            // Low-cost face at 3-8 m, using the same animated lids as walkers.
             if(near){
-                Loft(head,skinTone,Vector3.zero,Quaternion.identity,14,
-                    R(-.01f,.032f,.054f,.036f),R(.018f,jaw,.079f,.023f),R(.042f,jaw+.006f,.089f,.016f),
-                    R(.064f,cheek,.097f,.012f),R(.093f,.086f,.099f,.007f),
-                    R(.13f,.089f,.103f,.005f),R(.187f,.084f,.095f),R(.231f,.058f,.07f));
-                Loft(head,skinTone,P(0,.074f,.106f),Quaternion.identity,7,
-                     R(-.021f,nose,.009f),R(-.012f,nose,.016f),R(.029f,.006f,.003f,-.003f));
-                int mouth=Mix(0x813b33,skinTone,index==6?25:39);
+                ServerFace(s,true);
                 for(int j=-1;j<=1;j+=2){
-                    int dark=0x392721;
-                    float x=eye*j;
                     O(head,skinTone,j*.084f,.078f,.004f,.014f,.029f,.016f,6);
                     O(head,hair,j*.074f,.128f,-.009f,.02f,.052f,.049f,6);
-                    Band(head,brow,P(j*.017f,.111f,.107f),P(j*.052f,.112f+.002f*(index%4),.088f),.003f,.003f,5);
-                    Band(head,mouth,P(0,.034f,.106f),P(.021f*j,.034f+.0015f*(index%4),.1f),.0024f,.002f,5);
-                    Loft(eyes,0xe6d4ba,P(x,0,.001f),Quaternion.Euler(0,j*20,0),6,
-                         R(-.003f,.011f,.002f),R(.001f,.015f,.003f),R(.005f,.009f,.002f));
-                    Band(eyes,dark,P(x,-.003f,.003f),P(x,.005f,.003f),.0045f,.003f,6);
-                    Band(eyes,dark,P(x-j*.012f,.003f,.006f),P(x+j*.015f,.005f,-.003f),.0015f,.0014f,5);
-                    if(senior){
-                        int line=Mix(skinTone,0x5f3930,33);
-                        Band(head,line,P(j*.018f,.051f,.106f),P(j*.029f,.032f,.096f),.0014f,.0014f,4);
-                        Band(head,line,P(j*.025f,.082f,.104f),P(j*.047f,.08f,.093f),.001f,.001f,4);
-                    }
                     if(index==4){
                         Vector3 Rim(float a)=>P(j*(.033f+.025f*Mathf.Cos(a)),.091f+.017f*Mathf.Sin(a),.115f);
                         for(int k=0;k<8;k++)Band(head,0x493f36,Rim(k*.7854f),Rim((k+1)*.7854f),.002f,.002f,4);
@@ -123,7 +100,7 @@ public static partial class HidaWalkers
                     Band(head,brow,P(.016f*j,.097f,.106f),P(.05f*j,.095f,.092f),.005f,.005f,4);
             }
             Loft(head,hair,Vector3.zero,Quaternion.identity,near?10:6,
-                 R(.047f,.073f,.045f,-.065f),R(.142f,.092f,.089f,-.032f),R(.164f,.097f,.114f),R(.232f,.069f,.085f));
+                 R(.047f,.073f,.045f,-.065f),R(.142f,.092f,.089f,-.032f),R(.164f,.097f,near? .098f:.114f),R(.232f,.069f,.085f));
             VendorCap(s,near);
         }
 
@@ -145,6 +122,7 @@ public static partial class HidaWalkers
                     if(near)Stock(timber,j*(r-.005f),0,0,.01f,.042f,.155f);
                 }
             }
+            if(near&&index!=7){SampleGoods();return;}
             if(index==7){
                 for(int j=-1;j<=1;j+=2){
                     float x=j*.06f;
@@ -202,7 +180,8 @@ public static partial class HidaWalkers
             int apron=s.dye;
             float drop=index==1? .324f:index==4? .188f:.258f;
             Body(hip,apron,R(-drop,.205f,.174f),R(.02f,.178f,.133f),R(.149f,.166f,.136f));
-            Body(chest,s.coat,R(-.076f,.157f,.115f),R(.181f,.173f,.117f),
+            if(near)Yoke(s,true);
+            else Body(chest,s.coat,R(-.076f,.157f,.115f),R(.181f,.173f,.117f),
                  R(.341f,.208f,.095f),R(.402f,.085f,.075f));
             Body(chest,s.skin,R(.397f,.056f,.052f),R(.499f,.05f,.052f));
             Body(chest,border,R(.386f,.088f,.082f),R(.417f,.073f,.066f));
@@ -234,16 +213,13 @@ public static partial class HidaWalkers
                 Body(leg[i],trousers,R(-.426f,.066f,.068f),R(.025f,.091f,.097f));
                 Body(shin[i],trousers,R(-.37f,.058f,.063f),R(.032f,.071f,.078f));
                 Body(foot[i],0x443935,R(-.075f,.064f,.137f,.056f),R(-.022f,.062f,.134f,.055f),R(.032f,.052f,.075f));
-                Body(arm[i],s.coat,R(-.344f,.061f,.069f),R(-.025f,.073f,.071f),R(.043f,.046f,.043f));
-                Body(forearm[i],s.coat,R(-.23f,.044f,.05f),R(.031f,.063f,.07f));
-                Body(forearm[i],border,R(-.253f,.049f,.052f),R(-.207f,.052f,.057f));
-                Body(forearm[i],s.skin,R(-.352f,.017f,.033f),R(-.31f,.026f,.041f),R(-.24f,.021f,.025f));
-                if(near){
-                    for(int k=-1;k<=1;k++){
-                        float z=.019f*k;
-                        Band(forearm[i],s.skin,P(.003f*j,-.322f,z),P(-.019f*j,-.379f+Mathf.Abs(k)*.012f,z),.009f,.01f,5);
-                    }
-                    Band(forearm[i],s.skin,P(0,-.276f,.021f),P(-.034f*j,-.329f,.034f),.012f,.014f,5);
+                if(!near){
+                    Body(arm[i],s.coat,R(-.344f,.061f,.069f),R(-.025f,.073f,.071f),R(.043f,.046f,.043f));
+                    Body(forearm[i],s.coat,R(-.23f,.044f,.05f),R(.031f,.063f,.07f));
+                    Body(forearm[i],border,R(-.253f,.049f,.052f),R(-.207f,.052f,.057f));
+                    Body(forearm[i],s.skin,R(-.352f,.017f,.033f),R(-.31f,.026f,.041f),R(-.24f,.021f,.025f));
+                }else{
+                    ServerSleeve(s,i,border);
                     if(index==6||index==1)for(int k=0;k<3;k++){
                         float y=-.095f-.051f*k;
                         Body(arm[i],border,R(y,.073f,.074f),R(y+.007f,.073f,.074f));
@@ -252,6 +228,7 @@ public static partial class HidaWalkers
             }
             VendorPortrait(s,near);
             VendorGoods(s,near);
+            if(near)ServeHands(s,true);
             string name=s.File+(near?"_L0":"_L1");
             var mesh=new Mesh{name=name};
             mesh.SetVertices(coords);mesh.SetUVs(0,uv);mesh.SetTriangles(tris,0);

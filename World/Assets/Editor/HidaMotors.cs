@@ -165,10 +165,22 @@ public static class HidaMotors
             var a=P(0,Mathf.Cos(t),Mathf.Sin(t))*r;
             var c=P(0,Mathf.Cos(t2),Mathf.Sin(t2))*r;
             Vector3 f=R*(w*.5f);
-            b.Q(Tire,a+c,a-.72f*f,a+.72f*f,c+.72f*f,c-.72f*f);
+            // Refine only the rolling rubber. Join the existing straight
+            // 20-sided rim edges with collinear inner sidewall vertices.
+            Vector3 outer=a,inner=.91f*a;
+            for(int seg=1;seg<=3;seg++) {
+                float u=seg/3f,angle=t+(t2-t)*u;
+                Vector3 next=seg==3?c:P(0,Mathf.Cos(angle),Mathf.Sin(angle))*r;
+                Vector3 edge=seg==3?.91f*c:.91f*(a+(c-a)*u);
+                b.Q(Tire,outer+next,outer-.72f*f,outer+.72f*f,next+.72f*f,next-.72f*f);
+                foreach(int side in Signs) {
+                    Vector3 band=f*side;
+                    b.Q(Rubber,side*R,outer+.72f*band,inner+band,edge+band,next+.72f*band);
+                }
+                outer=next;inner=edge;
+            }
             foreach(int s in Signs) {
                 Vector3 x=f*s;
-                b.Q(Rubber,s*R,a+.72f*x,.91f*a+x,.91f*c+x,c+.72f*x);
                 b.Q(Tire,s*R,.91f*a+x,.624f*a+x,.624f*c+x,.91f*c+x);
                 b.Q(Chrome,s*R,.624f*a+x,.54f*a+1.043f*x,.54f*c+1.043f*x,.624f*c+x);
                 b.Q(Steel,s*R,.54f*a+1.043f*x,.142f*a+x,.142f*c+x,.54f*c+1.043f*x);

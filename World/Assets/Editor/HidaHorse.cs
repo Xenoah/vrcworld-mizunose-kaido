@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using static UnityEngine.Mathf;
 
-public static class HidaHorse {
+public static partial class HidaHorse {
     const string Dir = "Assets/Hida/Horse/";
     const float Cycle=1.18f, Tau=2*PI;
     static Vector3 P(float x,float y,float z)=>new Vector3(x,y,z);
@@ -37,13 +37,15 @@ public static class HidaHorse {
         mat.SetFloat("_Glossiness",.148f);mat.enableInstancing=true;
         return Save(mat,"Caravan.mat");
     }
-    sealed class Model {
+    sealed partial class Model {
         public Transform root; public List<Transform> bones=new List<Transform>();
         List<Vector3> v=new List<Vector3>(); List<int> tri=new List<int>();
         List<Vector2> uv=new List<Vector2>(); List<BoneWeight> weight=new List<BoneWeight>();
         int k;
         public Transform Bone(Transform parent,string name){
-            Transform t=Node(parent,name);k=bones.Count;bones.Add(t);return t;
+            Transform t=reuse?parent.Find(name):Node(parent,name);
+            if(!t)throw new System.InvalidOperationException("Missing caravan joint "+name);
+            k=bones.Count;bones.Add(t);return t;
         }
         void Vert(int col,Vector3 pos){
             v.Add(pos);uv.Add(new Vector2((col+.5f)/24,.5f));
@@ -97,16 +99,17 @@ public static class HidaHorse {
                 tri.AddRange(new int[]{j,j+1,j+2,j,j+2,j+3});
             }
         }
-        public void Bind(){
+        public SkinnedMeshRenderer Bind(Transform owner,string file,Material dyes,Bounds bounds){
             var m=new Mesh{name="Uma and mago"};
             m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(tri,0);m.boneWeights=weight.ToArray();
             m.bindposes=bones.Select(t=>Matrix4x4.identity).ToArray();
             m.RecalculateNormals();m.RecalculateBounds();
-            var sm=root.gameObject.AddComponent<SkinnedMeshRenderer>();
-            sm.sharedMesh=Save(m,"Mago.asset");sm.bones=bones.ToArray();sm.rootBone=root;
-            sm.quality=SkinQuality.Bone1;sm.sharedMaterial=Cloth();
-            sm.localBounds=new Bounds(Vector3.zero,new Vector3(12,9,14));
-            sm.updateWhenOffscreen=false;
+            CorrectSeam(m);
+            var sm=owner.gameObject.AddComponent<SkinnedMeshRenderer>();
+            sm.sharedMesh=Save(m,file);sm.bones=bones.ToArray();sm.rootBone=root;
+            sm.quality=SkinQuality.Bone1;sm.sharedMaterial=dyes;
+            sm.localBounds=bounds;sm.updateWhenOffscreen=false;
+            return sm;
         }
     }
     // Two non-overlapping animation layers. The short, repeatable step cycle
@@ -412,9 +415,20 @@ public static class HidaHorse {
         foreach(string name in new[]{"Halter","Lead"}){
             m.Bone(root,name);m.Rod(7,Vector3.zero,-U*.43f,.011f,.011f,5);
         }
-        m.Bind();
-        var renderer=root.GetComponent<SkinnedMeshRenderer>();
-        renderer.localBounds=new Bounds(P(0,1,0),bounds.size+P(8,6,8));
+        var close=new Model{root=root,reuse=true};
+        HorseNear(close,h);GroomNear(close,g);
+        close.Bone(root,"Halter");close.Tether(true);
+        close.Bone(root,"Lead");close.Tether(false);
+        if(!close.bones.SequenceEqual(m.bones))throw new System.InvalidOperationException("Caravan rig mismatch");
+        var dyes=Cloth();
+        var bound=new Bounds(P(0,1,0),bounds.size+P(8,6,8));
+        var near=close.Bind(Node(h,"Near"),"MagoNear.asset",dyes,bound);
+        var far=m.Bind(Node(h,"Road"),"Mago.asset",dyes,bound);
+        // Uma follows the path. The stationary route centre would switch
+        // detail according to distance from the road midpoint, not the horse.
+        var lod=h.gameObject.AddComponent<LODGroup>();
+        lod.SetLODs(new[]{new LOD(.172f,new Renderer[]{near}),new LOD(0f,new Renderer[]{far})});
+        lod.localReferencePoint=P(0,1,.91f);lod.size=3.9f;
         var path=new Course(edo);
         int count=RoundToInt(path.Length/1.249f);
         var stride=Walk(root,h,g,path.Length/count);
@@ -423,7 +437,7 @@ public static class HidaHorse {
         animator.runtimeAnimatorController=Controller(travel,stride);
         animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.CullUpdateTransforms;
         AssetDatabase.SaveAssets();
-        Debug.Log($"Edo horse and groom: {renderer.sharedMesh.triangles.Length/3} tris, {m.bones.Count} joints, one renderer, {count} strides in {travel.length:F1}s.");
+        Debug.Log($"Edo horse and groom: {near.sharedMesh.triangles.Length/3} / {far.sharedMesh.triangles.Length/3} tris, {m.bones.Count} joints, one active LOD, {count} strides in {travel.length:F1}s.");
     }
 }
 

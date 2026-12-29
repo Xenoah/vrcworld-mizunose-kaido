@@ -6,7 +6,6 @@ using System.Collections.Generic;
 public static class HidaPalette
 {
     const string Folder="Assets/Hida/Palette/";
-    const string Maps="Assets/Hida/Maps/";
     const string SurfacePath="Assets/Hida/HidaSurface.shader";
     const string FoliagePath="Assets/Hida/HidaFoliage.shader";
     static readonly Dictionary<string,Material> Cache=new Dictionary<string,Material>();
@@ -59,7 +58,7 @@ public static class HidaPalette
     };
     static readonly HashSet<string> Sign=new HashSet<string>{
         "soba","craft","cafe","ryokan","soba2","craft2","cafe2","ryokan2",
-        "directions","price","shop","inn","market","switch","banner","guide"
+        "directions","price","shop","inn","market","switch","banner","guide","way05"
     };
     static readonly HashSet<string> Foliage=new HashSet<string>{"cedarTree","oakTree","reed","leafTree"};
     static string Source(string key){
@@ -83,7 +82,7 @@ public static class HidaPalette
         if(!AssetDatabase.IsValidFolder("Assets/Hida/Palette"))AssetDatabase.CreateFolder("Assets/Hida","Palette");
     }
     static Texture2D Map(string stem){
-        return AssetDatabase.LoadAssetAtPath<Texture2D>(Maps+stem+".png");
+        return HidaMapFiles.Load(stem);
     }
     static void Flag(Material m,string key,bool on){
         if(on)m.EnableKeyword(key);else m.DisableKeyword(key);
@@ -106,15 +105,24 @@ public static class HidaPalette
         // actual asset there so the player still receives all local variants.
         bool headless=SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null;
         bool fallback=!sh||(!headless&&!sh.isSupported);
-        if(fallback)sh=Shader.Find("Standard");
+        if(fallback||source=="way05")sh=Shader.Find("Standard");
         if(!sh)throw new System.InvalidOperationException("No Hida or Standard surface shader found.");
         m=AssetDatabase.LoadAssetAtPath<Material>(path);
         if(!m){m=new Material(sh){name=id};AssetDatabase.CreateAsset(m,path);}
         if(m.shader!=sh)m.shader=sh;
         var baseMap=pbr||leaf||sign?Map(source):null;
-        if(!baseMap&&(pbr||leaf||sign))Debug.LogWarning("Missing Hida map "+source+".png");
         m.SetTexture("_MainTex",baseMap?baseMap:Texture2D.whiteTexture);
-        if(fallback){
+        if(source=="way05"){
+            // Only the printed panels get a faint warm fill. Use a stock opaque
+            // material, with separate artwork and winding for each visible side.
+            if(!baseMap)throw new System.InvalidOperationException("Missing Art/Maps/way05.png");
+            m.color=Color.white;
+            m.SetFloat("_Glossiness",.12f);
+            m.SetTexture("_EmissionMap",baseMap);
+            m.SetColor("_EmissionColor",new Color(.080f,.070f,.055f,1));
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
+        }else if(fallback){
             m.color=baseMap?Color.white:new Color(.58f,.52f,.43f,1);
             m.SetFloat("_Glossiness",.17f);
             if(leaf){

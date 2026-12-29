@@ -15,6 +15,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using VRC.SDKBase;
+using VRC.SDK3.Components;
 using VRC.SDK3.ClientSim;
 using Obj=UnityEngine.Object;
 
@@ -40,7 +41,7 @@ public static class HidaRealWalk
     [Serializable] sealed class Report {
         public string scope="Play Mode local ClientSim player and original enabled CharacterController. Physics traversal only. No hardware input, VRChat client, multiplayer or upload.";
         public string drive="VRCPlayerApi.SetVelocity on grounded ticks only, horizontal <= GetWalkSpeed, same -2 m/s ground bias as ClientSim 3.10.7. SDK performs one additional gravity Move on this path. Airborne ticks are left to the SDK.";
-        public string sampling="After each WaitForFixedUpdate on the live SDK controller. CollisionFlags refer to its last Move. Surface ray is informational. One TeleportTo per independent route, continuous return.";
+        public string sampling="After each WaitForFixedUpdate on the live SDK controller. CollisionFlags refer to its last Move. Surface ray is informational. No artificial teleport for spawn_to_edo. One TeleportTo at the start of each other independent route. Each return is continuous.";
         public string status="waiting", reason="", startupMenu="", utc=DateTime.UtcNow.ToString("O"), unity=Application.unityVersion;
         public string requested, layer;
         public int plannedLegs,teleports,passed,physicsSteps,playerId,controllerId;
@@ -68,6 +69,25 @@ public static class HidaRealWalk
         data.requested=Option("-hidaRoutes","shops,crossing,pier");
         foreach(string token in data.requested.Split(',')){
             string key=token.Trim();
+            if(key=="spawn_to_edo"){
+                if(paths.Count>0)throw new ArgumentException("The spawn walk must be first.");
+                var desc=Obj.FindObjectOfType<VRCSceneDescriptor>();
+                if(!desc||desc.spawns==null||desc.spawns.Length<1||!desc.spawns[0])
+                    throw new InvalidDataException("Missing player spawn");
+                var journey=new List<Vector3>{desc.spawns[0].position};
+                journey.AddRange(plan.Path("modern").Skip(16).Take(50));
+                journey.AddRange(plan.Path("crossing"));
+                journey.AddRange(plan.Path("edo").Skip(27));
+                if(journey.Count!=211)throw new InvalidDataException("Check itinerary against HidaTraverse");
+                for(int j=1;j<journey.Count;j++){
+                    var span=Flat(journey[j]-journey[j-1]).magnitude;
+                    if(span<.02f||span>3.5f)throw new InvalidDataException("Gap at waypoint "+j);
+                    data.plannedMetres+=span*(both?2:1);
+                }
+                paths.Add(new PathSpec{name=key,points=journey.ToArray(),back=both});
+                data.plannedLegs+=both?2:1;
+                continue;
+            }
             var routes=plan.route.Where(r=>key=="shops"?r.name.StartsWith("entry_",StringComparison.Ordinal):r.name==key).ToArray();
             if(routes.Length==0||(key=="shops"&&routes.Length!=8))throw new ArgumentException("Unknown or incomplete route "+key);
             foreach(var route in routes){
@@ -201,7 +221,7 @@ public static class HidaRealWalk
             }
             if(!Application.isPlaying||data==null||paths==null){Finish(false,"Interrupted Play Mode or unexpected reload");return;}
             if(done){
-                bool pass=data.passed==data.plannedLegs && data.teleports==paths.Count;
+                bool pass=data.passed==data.plannedLegs && data.teleports==paths.Count(v=>v.name!="spawn_to_edo");
                 Finish(pass,pass?"":"Incomplete legs, see route details");return;
             }
             if(started){
@@ -288,7 +308,7 @@ public static class HidaRealWalk
         command=Vector3.zero;
         air=stall=best=waiting=settled=0;
         target=0;
-        if(!returning){
+        if(!returning && path.name!="spawn_to_edo"){
             // The sole teleport site. No resnapping even on a failed start.
             local.TeleportTo(points[0],Quaternion.LookRotation(Flat(points[1]-points[0])));
             data.teleports++;

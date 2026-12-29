@@ -2,6 +2,7 @@
 import math
 import random
 import MarketV4
+import ProduceV5
 
 
 def stall(g, seed):
@@ -195,24 +196,14 @@ def stall(g, seed):
                     box('red',px+.019,y+height*.53,pz-.064,.013,.032,.007)
                     box('black',px-.007,y+height*.53,pz-.064,.009,.039,.007)
         elif name == 'greens':
-            for i in range(5):
-                px=x+(i-2)*.101
-                for j in range(7):
-                    dx=u(-.031,.031)
-                    dz=u(-.025,.025)
-                    by=y+.036+.031*(j%3)
-                    end=(px+dx*1.34,by+.142+dz,z+.141+dz)
-                    beam('green' if j%2 else 'leaves',(px+dx*.4,by,z-.197+dz),end,.014)
-                    g.ell('leaves',end[0],end[1],end[2],.021,.029,.052,5)
-                box('bamboo',px,y+.093,z-.087,.087,.103,.021,-22)
+            ProduceV5.greens(g,x,y,z,rng)
         elif name == 'carrot':
             for j in range(3):
                 for i in range(6-j):
                     px=x+(i-2.5+.5*j)*.082+u(-.006,.006)
                     by=y+.039+j*.066
                     pz=z+u(-.038,.038)
-                    MarketV4.carrot(g,px,by,pz,i,j)
-                    beam('leaves',(px,by+.02,pz+.138),(px+.02,by+.038,pz+.208),.02)
+                    ProduceV5.carrot(g,px,by,pz,i,j)
         else:
             small = name not in ('cabbage','radish')
             n = 4 if small else 3
@@ -223,24 +214,7 @@ def stall(g, seed):
                         px = x+(i-(m-1)*.5)*(.49/n)+u(-.008,.008)
                         pz = z+(j-(m-1)*.5)*(.49/n)+u(-.008,.008)
                         s = .228/n*u(.89,1.12)
-                        by = y+s*(1+1.53*layer)
-                        if name == 'mushroom':
-                            cyl('paper',px,by-.014,pz,.025,.087,6)
-                            g.ell('brown',px,by+.039,pz,s,.033,s,6)
-                        elif name == 'eggplant':
-                            g.ell(mat,px,by+.027,pz,s*.73,s*1.47,s*.75,6)
-                            cyl('green',px,by+.027+s*1.47,pz,.024,.032,5)
-                        else:
-                            MarketV4.fruit(g,name,mat,px,by,pz,s,layer,i,j)
-                            if name == 'cabbage':
-                                for sign in (-1,1):
-                                    g.ell('leaves',px+sign*s*.62,by-.003,pz,s*.47,s*.89,s*.88,5)
-                            if name == 'radish' or name == 'tomato':
-                                for sign in (-1,1):
-                                    beam('leaves',(px,by+s*.83,pz),
-                                         (px+sign*s*.54,by+s*(1.65 if name=='radish' else 1.02),pz+.01),.013)
-                            if name in ('pear','apple'):
-                                beam('brown',(px,by+s*.91,pz),(px+.006,by+s+.017,pz),.007)
+                        ProduceV5.fruit(g,name,mat,x,y,z,px,pz,s,layer,i,j)
         # An upright postcard, backed in wood and held by a metal clip.
         tx=x+u(-.187,.187)
         ty=y+u(.084,.122)
