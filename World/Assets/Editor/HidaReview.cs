@@ -15,7 +15,7 @@ using Watch=System.Diagnostics.Stopwatch;
 // Everything in this file runs in the Editor only. No online publish API.
 public static class HidaReview{
  static string Output=>Path.Combine(Mizunose.Root,"Reports");
- static string Media=>Path.Combine(Mizunose.Root,"Shots","Edition02");
+ static string Media=>Path.Combine(Mizunose.Root,"Shots","Packed02");
  static void Load(){
   if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new OperationCanceledException();
   EditorSceneManager.OpenScene(Mizunose.scenePath,OpenSceneMode.Single);
@@ -70,7 +70,7 @@ public static class HidaReview{
   RenderTexture.active=prev;
   image.Apply(false,false);
   elapsed.Sort();
-  File.WriteAllBytes(Path.Combine(Media,"Mizunose02_"+basename+".png"),image.EncodeToPNG());
+  File.WriteAllBytes(Path.Combine(Media,"Packed02_"+basename+".png"),image.EncodeToPNG());
   log.AppendLine(FormattableString.Invariant($"{basename},{rt.width},{rt.height},{elapsed[2]:F3},{Stat("batches")},{Stat("triangles")},{Stat("setPassCalls")}"));
  }
  [MenuItem("Mizunose/3. Inspect and render locally")]
@@ -113,7 +113,7 @@ public static class HidaReview{
   string path=SessionState.GetString("VRC.SDK3.Editor_patToLastBuild","");
   if(!File.Exists(path))path=Uri.UnescapeDataString(EditorPrefs.GetString("lastVRCPath",""));
   if(!File.Exists(path)||File.GetLastWriteTimeUtc(path)<start||!path.EndsWith(".vrcw",StringComparison.OrdinalIgnoreCase))throw new Exception("A fresh SDK world file could not be verified");
-  string dst=Path.Combine(Output,"Mizunose-02-PC-Local.vrcw");File.Copy(path,dst,true);
+  string dst=Path.Combine(Output,"Mizunose-Packed02-PC-Local.vrcw");File.Copy(path,dst,true);
   Debug.Log("VRCHAT_LOCAL_BUILD "+dst+" bytes "+new FileInfo(dst).Length);
  }
 }
