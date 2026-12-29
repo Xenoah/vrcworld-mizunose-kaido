@@ -718,6 +718,36 @@ public static partial class HidaWalkers
             AnimationUtility.SetAnimationClipSettings(clip,cfg);
         }
     }
+    // Constant road-space correction derived from the Edition 06 support survey.
+    // Apply only after channel reduction so key times and tangents stay unchanged.
+    static float SoleDrop06(string id)
+    {
+        switch(id)
+        {
+            case "Market_01": return 0.0080f;
+            case "Market_02": return 0.0070f;
+            case "Market_03": return 0.0065f;
+            case "Market_04": return 0.0055f;
+            case "Market_05": return 0.0070f;
+            case "Pass_01": return 0.0050f;
+            case "Pass_02": return 0.0080f;
+            case "Pass_03": return 0.0000f;
+            case "Pass_04": return 0.0160f;
+            default: return 0f;
+        }
+    }
+    static void ShiftSole06(AnimationClip clip,string id)
+    {
+        float drop=SoleDrop06(id);
+        if(drop==0)return;
+        var y=EditorCurveBinding.FloatCurve("Road",typeof(Transform),"m_LocalPosition.y");
+        var curve=AnimationUtility.GetEditorCurve(clip,y);
+        if(curve==null)throw new System.InvalidOperationException("Missing Road.y for "+id);
+        var keys=curve.keys;
+        for(int j=0;j<keys.Length;j++)keys[j].value-=drop;
+        curve.keys=keys;
+        AnimationUtility.SetEditorCurve(clip,y,curve);
+    }
     static AnimationClip Route(Rig r,Lane road,float lo,float hi,string name)
     {
         var tracks=new Tracks(r.root);
@@ -824,6 +854,7 @@ public static partial class HidaWalkers
         }
         var clip=new AnimationClip{name=name+" rounds",frameRate=30};
         tracks.Bake(clip);
+        ShiftSole06(clip,name);
         return Store(clip,name+".anim");
     }
 

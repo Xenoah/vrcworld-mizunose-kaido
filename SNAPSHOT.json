@@ -1,6 +1,15 @@
 {
-  "source": "121f3285360b7d133ee08cb8fbb9e94a21554d4b",
-  "release": null,
-  "archive": {},
-  "blenderSource": null
+  "source": "0e0d4b869f0c9e2f4a6da6ec29c4389d6bbd5c72",
+  "release": "v1.0.0",
+  "archive": {
+    "Mizunose-Unity-v1.0.0.zip": {
+      "bytes": 232427288,
+      "sha256": "792e14bfe1ea5ecf7651b2b01f197730dba4cbe6542089a9be0874983c55e104"
+    },
+    "Mizunose-Blender-v1.0.0.zip": {
+      "bytes": 323474886,
+      "sha256": "1e621348d5676093aaf6d172199fdf6cd40eea18892124ed7d0622044bd6391f"
+    }
+  },
+  "blenderSource": "953ef17ecd26aa06cdef8bb778f9cc411ba16dbd"
 }

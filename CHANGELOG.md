@@ -14,3 +14,6 @@
 | [v0.5.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v0.5.0) | `4cd64c8b1465914776219504070c463458ed5816` | 調度品、人物、反射、植生、道標を改修し、舗装と歩行経路を検査。39点の画像をミップ付きBC7で格納。 |
 | 中間記録 | `d8b6eea1bdfd072733e3c6dbbb9f4b0acdc536a0` | 座席の操作と店舗内の分岐、家具に沿う床の陰影、路面や朝市の調整を保存。 |
 | 中間記録 | `121f3285360b7d133ee08cb8fbb9e94a21554d4b` | 北側の山腹と外周を修正。姿勢の書き出しと歩行中の視点記録を調整。 |
+| [v1.0.0](https://github.com/Xenoah/vrcworld-mizunose-kaido/releases/tag/v1.0.0) | `0e0d4b869f0c9e2f4a6da6ec29c4389d6bbd5c72` | 第6版。8軒の入店経路、5軒の計9席、朝市22区画、時代の異なる2地区、アスファルトと室内の陰影を整備。歩行者8人の足元を補正。朝市・桟橋・展望台で昼夜を切り替えられます。 |
+
+Blender編集元は `953ef17ecd26aa06cdef8bb778f9cc411ba16dbd`。配布用コピーはファイル選択画面の保存先履歴を除いています。
