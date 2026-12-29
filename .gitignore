@@ -1,0 +1,18 @@
+# The editable runtime projects are delivered as release assets.
+**/Library/
+**/Temp/
+**/Logs/
+**/UserSettings/
+**/Packages/com.*/
+**/obj/
+**/Build/
+**/__pycache__/
+*.pyc
+*.vrcw
+*.zip
+*.blend1
+*.sln
+*.csproj
+*.log
+*.env
+.DS_Store
